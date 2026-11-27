@@ -53,13 +53,13 @@ module ucie_adaptor_top_v2 #(
 
     logic rx_ack;
     logic [SEQ_W-1:0] rx_ack_seq;
-    logic rx_nack,
+    logic rx_nack;
     logic [SEQ_W-1:0] rx_nack_seq;
     logic rx_credit_return;
 
     logic rx_ack_chann;
     logic [SEQ_W-1:0] rx_ack_seq_chann;
-    logic rx_nack_chann,
+    logic rx_nack_chann;
     logic [SEQ_W-1:0] rx_nack_seq_chann;
     logic rx_credit_return_chann;
 
@@ -77,7 +77,7 @@ module ucie_adaptor_top_v2 #(
         .mb_locked(mb_locked),
 
         //--- tx ctrl ---
-        input logic nack_storm,
+        .nack_storm(nack_storm),
 
         //--- status ---
         .link_init(link_init),
@@ -129,7 +129,7 @@ module ucie_adaptor_top_v2 #(
 
 
     ucie_tx_ctrl #(
-        .REPLAY_BUFF_W(REPLAY_BUFF_W)
+        .REPLAY_BUFF_W(REPLAY_BUFF_W),
         .CNT_W(CNT_W)
     ) tx_ctrl (
         //--- General ---
@@ -212,7 +212,7 @@ module ucie_adaptor_top_v2 #(
     );
 
 
-    ucie_chann #(
+    ucie_chan #(
         .TX_CH_DELAY(TX_CH_DELAY),
         .RX_CH_DELAY(RX_CH_DELAY)
     ) phy_chann (

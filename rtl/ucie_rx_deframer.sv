@@ -1,4 +1,4 @@
-import uci_pkg::*;
+// import uci_pkg::*;
 
 module ucie_rx_deframer(
     //--- Genral ---
@@ -22,7 +22,7 @@ module ucie_rx_deframer(
 
     typedef enum logic [1:0] { 
         S_DF_WAIT_FOR_SOP,
-        S_DF_COLLECT,
+        S_DF_COLLECT
     } s_df_state_e;
 
     s_df_state_e state;
@@ -107,7 +107,7 @@ module ucie_rx_deframer(
 
     assign pkt_error = ( ((flit_cnt == MAX_FLITS - 1) && payload_valid && !eop)
                             || (state == S_DF_COLLECT && sop)
-                            || (state == S_DF_WAIT_FOR_SOP && ({sop,eop} == 1'b01))
+                            || (state == S_DF_WAIT_FOR_SOP && ({sop,eop} == 2'b01))
                         ) 
                         ? 1'b1 
                         : 1'b0;

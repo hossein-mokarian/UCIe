@@ -1,4 +1,6 @@
-import ucie_pkg::*;
+`timescale 1ns/1ps
+
+// import ucie_pkg::*;
 
 module tb_ucie_tx;
 

@@ -41,7 +41,7 @@ module ucie_tx_ctrl #(
 
      state_t state;
 
-    logic [@clog2(CREDIT_INIT)-1:0] credit_count;
+    logic [$clog2(CREDIT_INIT)-1:0] credit_count;
     logic credit_grant;
 
     logic [SEQ_W-1:0] seq;
@@ -55,7 +55,7 @@ module ucie_tx_ctrl #(
 
 
     always_ff @(posedge clk or negedge rst_n) begin
-        if !(rst_n) begin
+        if (!rst_n) begin
             state <= S_IDLE;
         end else begin
             if (!link_active || nack_storm) begin
@@ -77,7 +77,7 @@ module ucie_tx_ctrl #(
 
 
     //--- seq ---
-    always_ff @posedge clk or negedge rst_n) begin
+    always_ff @(posedge clk or negedge rst_n) begin
         if (!rst) begin
             seq <= '0;
         end else if (new_flit_mode && phy_valid) begin
@@ -125,7 +125,7 @@ module ucie_tx_ctrl #(
 
 
     //--- protocol layer ---
-    assign txn_ready = new_flit_mode ? (link_active && credit_grant && new_flit_mode) : 1'b0;
+    assign txn_ready = new_flit_mode ? (link_active && credit_grant) : 1'b0;
 
 
     //--- phy ---
@@ -150,7 +150,7 @@ module ucie_tx_ctrl #(
         end else if (state != S_IDLE) begin
             if (nack) begin
                 nack_storm_cnt <= nack_storm_cnt + 1;
-            end else (ack) begin
+            end else if (ack) begin
                 nack_storm_cnt <= '0;
             end
         end

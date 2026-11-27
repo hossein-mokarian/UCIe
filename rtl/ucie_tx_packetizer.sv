@@ -42,13 +42,15 @@ module ucie_tx_packetizer(
         if (!rst_n) begin
             state <= S_PT_IDLE;
         end else begin
-            case(state)
-                S_PT_IDLE: if (link_active && txn_valid) state <= S_PT_SOP;
-                S_PT_SOP: if (pkt_len == 'd1) state <= S_PT_IDLE; else state <= S_PT_IN_PKT;
-                S_PT_IN_PKT: if (flit_cnt == (pkt_len - 1)) state <= S_PT_EOP;
-                S_PT_EOP: state <= S_PT_IDLE;
-                default: state <= S_PT_IDLE;
-            endcase
+            if (ctrl_ready) begin
+                case(state)
+                    S_PT_IDLE: if (link_active && txn_valid) state <= S_PT_SOP;
+                    S_PT_SOP: if (pkt_len == 'd1) state <= S_PT_IDLE; else state <= S_PT_IN_PKT;
+                    S_PT_IN_PKT: if (flit_cnt == (pkt_len - 1)) state <= S_PT_EOP;
+                    S_PT_EOP: state <= S_PT_IDLE;
+                    default: state <= S_PT_IDLE;
+                endcase
+            end
         end
     end
 
@@ -56,23 +58,25 @@ module ucie_tx_packetizer(
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             flit_cnt <= '0;
-        end else if (state != S_PT_IDLE) begin
-            flit_cnt <= flit_cnt + 1;
-        end else begin
-            flit_cnt <= '0;
+        end else if (ctrl_ready) begin
+            if (state != S_PT_IDLE) begin
+                flit_cnt <= flit_cnt + 1;
+            end else begin
+                flit_cnt <= '0;
+            end
         end
     end
 
 
-    assign sop = pkt_len == 'd1 || (state == S_PT_SOP);
-    assign eop = pkt_len == 'd1 || (state == S_PT_EOP);
+    assign sop = (pkt_len == 'd1) || (state == S_PT_SOP);
+    assign eop = (pkt_len == 'd1) || (state == S_PT_EOP);
 
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             payload <= '0;
             pkt_len <= '0;
-        end else if (link_active && valid state == S_PT_IDLE) begin
+        end else if (link_active && txn_valid && (state == S_PT_IDLE)) begin
             payload <= txn_payload;
             pkt_len <= txn_len;
         end
@@ -80,7 +84,7 @@ module ucie_tx_packetizer(
 
     
     assign chunk_data = payload[((flit_cnt + 1)*PAYLOAD_W-1) : (flit_cnt*PAYLOAD_W)];
-    assign chunk_valid = (status != S_PT_IDLE);
+    assign chunk_valid = (status != S_PT_IDLE) && ctrl_ready;
 
 
     assign txn_reday = ctrl_ready && (state == S_PT_EOP);

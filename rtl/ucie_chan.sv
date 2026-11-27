@@ -39,7 +39,7 @@ module ucie_chan #(
 
     logic ack[RX_CH_DELAY];
     logic [SEQ_W-1:0] ack_seq[RX_CH_DELAY];
-    logic nack_out[RX_CH_DELAY];
+    logic nack[RX_CH_DELAY];
     logic [SEQ_W-1:0] nack_seq[RX_CH_DELAY];
     logic credit_return[RX_CH_DELAY];
 
@@ -96,7 +96,7 @@ module ucie_chan #(
 
     assign ack_out = ack[RX_CH_DELAY - 1];
     assign ack_seq_out = ack_seq[RX_CH_DELAY - 1];
-    assign nack_out = nack[RX_CH_DELAY - 1];
+    assign nack = nack[RX_CH_DELAY - 1];
     assign nack_seq_out = nack_seq[RX_CH_DELAY - 1];
     assign credit_return_out = credit_return[RX_CH_DELAY - 1];
 
