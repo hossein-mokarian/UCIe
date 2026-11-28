@@ -97,7 +97,7 @@ module tb_ucie_rx;
 
     initial begin
         $dumpfile("tb_ucie_rx.vcd");
-        $dumvars(0, tb_ucie_tx);
+        $dumvars(0, tb_ucie_rx);
     end
 
 endmodule

@@ -1,8 +1,6 @@
-`timescale 1ns/1ps
-
 import ucie_pkg::*;
 
-module tb_ucie_adaptor_v2;
+module tb_ucie_adaptor_v1;
 
     localparam int REPLAY_BUFF_W = CREDIT_INIT;
     localparam int CNT_W = 5;
@@ -13,8 +11,7 @@ module tb_ucie_adaptor_v2;
     logic rst_n;
 
     //--- protocol layer ---
-    logic [MAX_FLITS*PAYLOAD_W-1:0] txn_payload;
-    logic [$clog2(MAX_FLITS)-1:0] txn_len;
+    logic [PAYLOAD_W-1:0] txn_payload;
     logic txn_valid;
     logic txn_ready;
 
@@ -35,7 +32,7 @@ module tb_ucie_adaptor_v2;
     logic payload_valid;
 
 
-    ucie_adaptor_top_v2 #(
+    ucie_adaptor_top_v1 #(
         .REPLAY_BUFF_W(REPLAY_BUFF_W),
         .CNT_W(CNT_W),
         .TX_CH_DELAY(TX_CH_DELAY),
@@ -47,7 +44,6 @@ module tb_ucie_adaptor_v2;
 
         //--- protocol layer ---
         .txn_payload(txn_payload),
-        .txn_len(txn_len),
         .txn_valid(txn_valid),
         .txn_ready(txn_ready),
 
@@ -73,12 +69,10 @@ module tb_ucie_adaptor_v2;
 
     initial begin
         
-        //--- init ---
         rst_n = 1'b0;
         mb_locked = 1'b0;
         corrupt_en = 1'b0;
         txn_payload = '0;
-        txn_len = 'd1;
         txn_valid = 1'b0;
 
         //--- reset ---
@@ -87,8 +81,7 @@ module tb_ucie_adaptor_v2;
 
         //--- no tcn_ready when active_link is zero ---
         repeat(2) @(posedge clk);
-        txn_payload = 'h11223344;
-        txn_len = 'd4;
+        txn_payload = 'h55;
         txn_valid = 1'b1;
         corrupt_en = 1'b0;
 
@@ -107,20 +100,18 @@ module tb_ucie_adaptor_v2;
         @(posedge clk)
         mb_locked = 1'b0;
 
-        //--- send 1 pkt without corruption ---
+        //--- send 1 flit without corruption ---
         repeat(2) @(posedge clk);
-        txn_payload = 'h55667788;
-        txn_len = 'd4;
+        txn_payload = 'h55;
         txn_valid = 1'b1;
         corrupt_en = 1'b0;
 
         while(!txn_ready) @(posedge clk);
         txn_valid = 1'b0;
 
-        //--- send 1 pkt with corruption ---
+        //--- send 1 flit with corruption ---
         repeat(2) @(posedge clk);
-        txn_payload = 'h99AABBCC;
-        txn_len = 'd4;
+        txn_payload = 'h66;
         txn_valid = 1'b1;
         corrupt_en = 1'b1;
 
@@ -130,8 +121,7 @@ module tb_ucie_adaptor_v2;
 
         //--- nack storm ---
         repeat(2) @(posedge clk);
-        txn_payload = 'hDDEEFF00;
-        txn_len = 'd4;
+        txn_payload = 'h77;
         txn_valid = 1'b1;
         corrupt_en = 1'b1;
         mb_locked = 1'b0;
@@ -150,7 +140,6 @@ module tb_ucie_adaptor_v2;
         //--- back pressure ----
         corrupt_en = 1'b0;
         txn_payload = 'h12;
-        txn_len = 'd1;
         txn_valid = 1'b1;
         repeat(CREDIT_INIT) begin 
             txn_payload = txn_payload + 1;
@@ -161,8 +150,8 @@ module tb_ucie_adaptor_v2;
     end
     
     initial begin
-        $dumpfile("tb_ucie_adaptor_v2.vcd");
-        $dumvars(0, tb_ucie_adaptor_v2);
+        $dumpfile("tb_ucie_adaptor_v1.vcd");
+        $dumvars(0, tb_ucie_adaptor_v1);
     end    
 
 endmodule

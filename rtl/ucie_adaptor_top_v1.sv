@@ -77,7 +77,7 @@ module ucie_adaptor_top_v1 #(
         .rst_n(rst_n),
 
         //--- protocol layer ---
-        .txn_payload(txn_payload),
+        .payload(txn_payload),
 
         //--- ctrl ---
         .seq_next(seq_next),
@@ -117,7 +117,7 @@ module ucie_adaptor_top_v1 #(
         //--- status ---
         // .link_init(link_init), // Todo: 
         .link_active(link_active),
-        .nack_stor(nack_storm)
+        .nack_storm(nack_storm)
     );
 
 
@@ -148,7 +148,7 @@ module ucie_adaptor_top_v1 #(
     );
 
 
-    ucie_chann #(
+    ucie_chan #(
         .TX_CH_DELAY(TX_CH_DELAY),
         .RX_CH_DELAY(RX_CH_DELAY)
     ) phy_chann (

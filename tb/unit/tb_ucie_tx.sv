@@ -36,7 +36,7 @@ module tb_ucie_tx;
         //--- slicer ---
         .sop(1'b1),
         .eop(1'b1),
-        .txn_payload(txn_payload),
+        .payload(txn_payload),
 
         //--- ctrl ---
         .seq_next(seq_next),

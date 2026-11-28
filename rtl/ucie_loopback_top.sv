@@ -58,7 +58,7 @@ module ucie_loopback_top #(
         //--- slicer ---
         .sop(1'b1),
         .eop(1'b1),
-        .txn_payload(txn_payload),
+        .payload(txn_payload),
 
         //--- ctrl ---
         .seq_next(seq_next),
@@ -97,7 +97,7 @@ module ucie_loopback_top #(
 
         //--- status ---
         .link_active(link_active),
-        .nack_stor(nack_storm)
+        .nack_storm(nack_storm)
     );
 
 
@@ -124,7 +124,7 @@ module ucie_loopback_top #(
     );
 
 
-    ucie_chann #(
+    ucie_chan #(
         .TX_CH_DELAY(TX_CH_DELAY),
         .RX_CH_DELAY(RX_CH_DELAY)
     ) phy_chann (

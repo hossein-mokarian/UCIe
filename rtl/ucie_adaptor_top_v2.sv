@@ -29,7 +29,7 @@ module ucie_adaptor_top_v2 #(
 
     //--- outputs ---
     output logic [(MAX_FLITS*PAYLOAD_W)-1:0] pkt_data,
-    output logic [$clog2(MAX_FLITS)-1:0] pkt_len,
+    output logic [$clog2(MAX_FLITS):0] pkt_len,
     output logic pkt_valid,
     output logic pkt_error
 );
@@ -118,7 +118,7 @@ module ucie_adaptor_top_v2 #(
         //--- slicer ---
         .sop(sop),
         .eop(eop),
-        .txn_payload(chunk_data),
+        .payload(chunk_data),
 
         //--- ctrl ---
         .seq_next(seq_next),
@@ -158,7 +158,7 @@ module ucie_adaptor_top_v2 #(
         //--- status ---
         // .link_init(link_init), // Todo: 
         .link_active(link_active),
-        .nack_stor(nack_storm)
+        .nack_storm(nack_storm)
     );
 
 

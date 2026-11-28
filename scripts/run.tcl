@@ -11,6 +11,10 @@ vlib work
 
 # Compile RTLs and TBs
 vlog -sv -f ../../scripts/rtl.f
+vlog -sv ../../tb/tb_ucie_tx.sv
+vlog -sv ../../tb/tb_ucie_rx.sv
+vlog -sv ../../tb/tb_ucie_loopback.sv
+vlog -sv ../../tb/tb_ucie_adapter_v1.sv
 vlog -sv ../../tb/tb_ucie_adapter_v2.sv
 
 # Run simulation

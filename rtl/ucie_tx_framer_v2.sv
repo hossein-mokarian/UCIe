@@ -23,7 +23,7 @@ module uice_tx_framer (
     assign flit_out.sop = sop;
     assign flit_out.eop = eop;
     assign flit_out.payload = payload;
-    assign flit_out.crc = calc_crc16_f({flit.seq, flit.sop, flit.eop, flit.payload});
+    assign flit_out.crc = calc_crc16_f({flit_out.seq, flit_out.sop, flit_out.eop, flit_out.payload});
 
 
     //--- SVA ---

@@ -129,8 +129,29 @@ Why clearing on RETRAIN corrupts: TX cleared to 0 sends seq 0, RX expects 8 -> d
 ## 9. How to run
 
 ```bash
-# Verilator / Questa / VCS
-# compile rtl/ucie_pkg.sv + rtl/*.sv + tb/*.sv, run tb_ucie_loopback
+# Install QuestaSim
+git clone https://github.com/hossein-mokarian/UCIe
+cd UCIe
+
+# Run tb_ucie_adapter_v2 
+make
+
+# Clean
+make clean
+
+# Run by your own
+mkdir sim/questa_prj
+cd sim/questa_prj
+vlog -sv ../../rtl/ucie_pkg.sv
+vlog -sv ../../rtl/*.sv
+vlog -sv ../../tb/unit/*.sv
+
+# Run one of the testbenches
+vsim work.tb_ucie_tx
+vsim work.tb_ucie_rx
+vsim work.tb_ucie_loopback
+vsim work.tb_ucie_adaptor_v1
+vsim work.tb_ucie_adaptor_v2
 ```
 
 ## 10. One-flit trace
