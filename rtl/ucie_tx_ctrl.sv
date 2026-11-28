@@ -78,7 +78,7 @@ module ucie_tx_ctrl #(
 
     //--- seq ---
     always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst) begin
+        if (!rst_n) begin
             seq <= '0;
         end else if (new_flit_mode && phy_valid) begin
             seq <= seq + 1;
@@ -103,8 +103,8 @@ module ucie_tx_ctrl #(
 
 
     //--- replat buffer ---
-    always_ff @(posedge clk or negedge rst) begin
-        if (!rst) begin
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             for (int i = 0; i < REPLAY_BUFF_W; i++) begin
                 replay_buff[i] <= '0;
             end

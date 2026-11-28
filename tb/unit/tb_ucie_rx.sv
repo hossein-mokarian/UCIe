@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-// import ucie_pkg::*;
+import ucie_pkg::*;
 
 module tb_ucie_rx;
 
@@ -20,7 +20,7 @@ module tb_ucie_rx;
     logic credit_return; // dut
 
 
-    ucie_rx_ckeck dut (
+    ucie_rx_check dut (
         //--- General --
         .clk(clk),
         .rst_n(rst_n),

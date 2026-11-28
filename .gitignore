@@ -19,3 +19,6 @@
 xsim.dir/
 xvlog.pb
 xelab.pb
+
+# simulation
+/sim/

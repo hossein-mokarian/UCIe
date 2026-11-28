@@ -1,4 +1,4 @@
-// import uci_pkg::*;
+import ucie_pkg::*;
 
 module ucie_rx_deframer(
     //--- Genral ---
@@ -85,10 +85,11 @@ module ucie_rx_deframer(
 
     
     always_comb begin
+        txn_data = '0;
         txn_data[PAYLOAD_W-1:0] = payload;
         if (last_flit) begin
             for (int i = 0; i < (flit_cnt); i++) begin
-                txn_data[(i+1)*PAYLOAD_W-1:(i * PAYLOAD_W)] = sr_data[i];
+                txn_data |= (sr_data[i] << (i * PAYLOAD_W));
             end
         end
     end

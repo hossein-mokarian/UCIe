@@ -97,7 +97,7 @@ module ucie_adaptor_top_v2 #(
         .txn_payload(txn_payload),
         .txn_len(txn_len),
         .txn_valid(txn_valid),
-        .txn_reday(txn_ready),
+        .txn_ready(txn_ready),
 
         //--- chunk data ---
         .sop(sop),
@@ -162,7 +162,7 @@ module ucie_adaptor_top_v2 #(
     );
 
 
-    ucie_rx_ckeck rx_check (
+    ucie_rx_check rx_check (
         //--- General --
         .clk(clk),
         .rst_n(rst_n),

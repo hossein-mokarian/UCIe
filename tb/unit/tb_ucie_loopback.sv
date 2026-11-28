@@ -1,11 +1,13 @@
 `timescale 1ns/1ps
 
-// import ucie_pkg::*;
+import ucie_pkg::*;
 
 module tb_ucie_loopback;
 
     localparam int REPLAY_BUFF_W = CREDIT_INIT;
     localparam int CNT_W = 5;
+    localparam int TX_CH_DELAY = 2;
+    localparam int RX_CH_DELAY = 2;
 
     logic clk;
     logic rst_n;
@@ -110,7 +112,7 @@ module tb_ucie_loopback;
         while(!txn_ready) @(posedge clk);
         txn_valid = 1'b0;
 
-        while!(nack_storm) @(posedge clk);
+        while(!nack_storm) @(posedge clk);
         corrupt_en = 1'b0;
 
         //--- back pressure ----

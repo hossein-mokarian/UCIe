@@ -82,7 +82,7 @@ module uice_tx_framer_v1 (
     endproperty
 
     a_ready_when_active_link_cerditgrant: assert property(p_ready_when_active_link_cerditgrant)
-        else $error("txn_reday is not high when the link_active and credit_grant are high.");
+        else $error("txn_ready is not high when the link_active and credit_grant are high.");
 
     a_flit_valid: assert property(p_flit_valid)
         else $error("flit_valid is not high when the input valid (txn_valid) and ready (txn_ready) are high.");
@@ -90,7 +90,7 @@ module uice_tx_framer_v1 (
     a_stable_seq: assert property(p_stable_seq)
         else $error("flit_out.seq is not stable when there are not ant data transfering.");
     
-    a_expected_seq: assert property(p_seq_advance)
+    a_expected_seq: assert property(p_expected_seq)
         else $error("flit_out.seq is incorrect.");
 
     a_crc_valid: assert property(p_crc_valid)

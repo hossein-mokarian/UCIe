@@ -12,7 +12,7 @@ module ucie_tx_packetizer(
     input logic [MAX_FLITS*PAYLOAD_W-1:0] txn_payload,
     input logic [$clog2(MAX_FLITS)-1:0] txn_len,
     input logic txn_valid,
-    output logic txn_reday,
+    output logic txn_ready,
 
     //--- chunk data ---
     output logic sop,
@@ -23,6 +23,9 @@ module ucie_tx_packetizer(
     //--- ctrl ---
     input logic ctrl_ready
 );
+
+    localparam int SHIFT_AMT = PAYLOAD_W;
+    localparam logic [PAYLOAD_W-1:0] MASK = '1;
 
     typedef enum logic[1:0] { 
         S_PT_IDLE,
@@ -83,11 +86,11 @@ module ucie_tx_packetizer(
     end
 
     
-    assign chunk_data = payload[((flit_cnt + 1)*PAYLOAD_W-1) : (flit_cnt*PAYLOAD_W)];
-    assign chunk_valid = (status != S_PT_IDLE) && ctrl_ready;
+    assign chunk_data = (payload >> (flit_cnt * SHIFT_AMT)) && MASK;
+    assign chunk_valid = (state != S_PT_IDLE) && ctrl_ready;
 
 
-    assign txn_reday = ctrl_ready && (state == S_PT_EOP);
+    assign txn_ready = ctrl_ready && (state == S_PT_EOP);
 
 
     //--- SVA ---

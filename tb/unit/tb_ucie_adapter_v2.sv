@@ -1,11 +1,13 @@
 `timescale 1ns/1ps
 
-module tb_ucie_adaptor_v2;
+import ucie_pkg::*;
 
-    // import ucie_pkg::*;
+module tb_ucie_adaptor_v2;
 
     localparam int REPLAY_BUFF_W = CREDIT_INIT;
     localparam int CNT_W = 5;
+    localparam int TX_CH_DELAY = 2;
+    localparam int RX_CH_DELAY = 2;
 
     logic clk;
     logic rst_n;
@@ -21,6 +23,7 @@ module tb_ucie_adaptor_v2;
     logic phy_valid;
 
     //--- status ---
+    logic mb_locked;
     logic link_active;
     logic nack_storm;
 

@@ -39,13 +39,13 @@ module ucie_loopback_top #(
 
     logic rx_ack;
     logic [SEQ_W-1:0] rx_ack_seq;
-    logic rx_nack,
+    logic rx_nack;
     logic [SEQ_W-1:0] rx_nack_seq;
     logic rx_credit_return;
 
     logic rx_ack_chann;
     logic [SEQ_W-1:0] rx_ack_seq_chann;
-    logic rx_nack_chann,
+    logic rx_nack_chann;
     logic [SEQ_W-1:0] rx_nack_seq_chann;
     logic rx_credit_return_chann;
 
@@ -69,7 +69,7 @@ module ucie_loopback_top #(
 
 
     ucie_tx_ctrl #(
-        .REPLAY_BUFF_W(REPLAY_BUFF_W)
+        .REPLAY_BUFF_W(REPLAY_BUFF_W),
         .CNT_W(CNT_W)
     ) tx_ctrl (
         //--- General ---
@@ -101,7 +101,7 @@ module ucie_loopback_top #(
     );
 
 
-    ucie_rx_ckeck rx_check (
+    ucie_rx_check rx_check (
         //--- General --
         .clk(clk),
         .rst_n(rst_n),

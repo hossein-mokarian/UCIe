@@ -4,6 +4,8 @@ module tb_ucie_adaptor_v1;
 
     localparam int REPLAY_BUFF_W = CREDIT_INIT;
     localparam int CNT_W = 5;
+    localparam int TX_CH_DELAY = 2;
+    localparam int RX_CH_DELAY = 2;
 
     logic clk;
     logic rst_n;
@@ -18,6 +20,7 @@ module tb_ucie_adaptor_v1;
     logic phy_valid;
 
     //--- status ---
+    logic mb_locked;
     logic link_active;
     logic nack_storm;
 
@@ -83,7 +86,7 @@ module tb_ucie_adaptor_v1;
         corrupt_en = 1'b0;
 
         repeat (50) begin
-            if (!txn_ready) @(posedge clk)
+            if (!txn_ready) @(posedge clk);
         end
         if (!txn_ready) $display("[SUCCESS] txn_ready is not one when link_active is zero.");
         else $error("[ERROR] link_active is not high but we have txn_ready!!");
@@ -126,7 +129,7 @@ module tb_ucie_adaptor_v1;
         while(!txn_ready) @(posedge clk);
         txn_valid = 1'b0;
 
-        while!(nack_storm) @(posedge clk);
+        while(!nack_storm) @(posedge clk);
         corrupt_en = 1'b0;
 
         repeat(2)@(posedge clk)

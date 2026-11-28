@@ -4,7 +4,7 @@ package ucie_pkg;
     parameter int PAYLOAD_W         = 64;
     parameter int MAX_FLITS         = 4;
     parameter int SEQ_W             = 8;
-    parameter int CRC_w             = 16;
+    parameter int CRC_W             = 16;
     parameter int CREDIT_INIT       = 10;
     parameter int NACK_STORM_THRESH = 5;
 
@@ -13,14 +13,14 @@ package ucie_pkg;
         logic sop;
         logic eop;
         logic [PAYLOAD_W - 1 : 0] payload;
-        logic [CRC_w - 1 : 0] crc;
+        logic [CRC_W - 1 : 0] crc;
     } ucie_flit_t;
 
-    function automatic logic [CRC_w - 1 : 0] calc_crc16_f(logic [SEQ_W + 2 + PAYLOAD_W - 1 : 0] d);
+    function automatic logic [CRC_W - 1 : 0] calc_crc16_f(logic [SEQ_W + 2 + PAYLOAD_W - 1 : 0] d);
         logic [15:0] c = 16'hFFFF;
 
         for (int i = $bits(d) - 1; i >= 0; i--) begin
-            logic fb = c15 ^ d[i];
+            logic fb = c[15] ^ d[i];
             c = {c[14:0], 1'b0} ^ (fb ? 16'h1021 : 16'h0000);
         end
 

@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-// import ucie_pkg::*;
+import ucie_pkg::*;
 
 module tb_ucie_tx;
 
@@ -86,7 +86,7 @@ module tb_ucie_tx;
         //--- init ---
         link_active = 1'b0;
         txn_payload = '0;
-        txn_valid = q'b0;
+        txn_valid = 1'b0;
         ack = 1'b0;
         ack_seq = '0;
         nack = 1'b0;

@@ -1,7 +1,7 @@
 
 import ucie_pkg::*;
 
-module ucie_rx_ckeck(
+module ucie_rx_check(
     //--- General --
     input logic clk,
     input logic rst_n,
