@@ -64,7 +64,7 @@ module ucie_tx_ctrl #(
                 case (state)
                     S_IDLE: if (link_active && !nack_storm) state <= S_NEW_FLIT;
                     S_NEW_FLIT: if (nack) state <= S_REPLAY;
-                    S_REPLAY: if (replay_ptr == seq) state <= S_NEW_FLIT;
+                    S_REPLAY: if (replay_ptr == (seq - 1)) state <= S_NEW_FLIT;
                     default: state <= S_IDLE;
                 endcase
             end
@@ -93,7 +93,7 @@ module ucie_tx_ctrl #(
         if (!rst_n) begin
             credit_count <= CREDIT_INIT;
         end else if ((state == S_NEW_FLIT) && (credit_count > 0) && phy_valid) begin
-            credit_count <= credit_count - 1 + (credit_count ? 1'b1 : 1'b0);
+            credit_count <= credit_count - 1 + (credit_return ? 1'b1 : 1'b0);
         end if ((state != S_IDLE) && credit_return) begin
             credit_count <= credit_count + 1;
         end

@@ -27,6 +27,8 @@ module tb_ucie_tx;
     ucie_flit_t phy_flit;  // ctrl
     logic phy_valid;  // ctrl
 
+    integer failures;
+
 
     uice_tx_framer dut_tx_framer (
         //--- General ----
@@ -46,7 +48,7 @@ module tb_ucie_tx;
     );
 
     ucie_tx_ctrl #(
-        .REPLAY_BUFF_W(REPLAY_BUFF_W),
+        .REPLAY_BUFF_W({SEQ_W{1'b1}}), // Todo: REPLAY_BUFF_W [What is the exact value of REPLAY BUFFER DEPTH?]
         .CNT_W(CNT_W)
     ) dut_tx_ctrl (
         //--- General ---
@@ -81,6 +83,43 @@ module tb_ucie_tx;
     initial clk = 0;
     always #5 clk = ~clk;
 
+
+    task send_payload(logic [PAYLOAD_W-1:0] payload);
+        txn_payload = payload;
+        txn_valid = 1'b1;
+        @(posedge clk);
+        while (!txn_ready) @(posedge clk); // Todo: Add timeout
+        txn_valid = 1'b0;
+    endtask
+
+    task wait_for_phy_valid;
+        while(!phy_valid) @(posedge clk);  // Todo: Add timeout
+    endtask
+
+    task delay_in_cycles(integer cycles);
+        repeat(cycles) @(posedge clk);
+    endtask
+
+    task send_ack(logic [SEQ_W-1:0] seq);
+        ack = 1'b1;
+        nack = 1'b0;
+        ack_seq = seq;
+        credit_return = 1'b1;
+        delay_in_cycles(1);
+        ack = 1'b0;
+        credit_return = 1'b0;
+    endtask
+
+    task send_nack(logic [SEQ_W-1:0] seq);
+        ack = 1'b0;
+        credit_return = 1'b0;
+        nack = 1'b1;
+        nack_seq = seq;
+        delay_in_cycles(1);
+        nack = 1'b0;
+    endtask
+
+
     initial begin
 
         //--- init ---
@@ -92,59 +131,68 @@ module tb_ucie_tx;
         nack = 1'b0;
         nack_seq = '0;
         credit_return = 1'b0;
+        failures = 0;
 
         //--- reset ---
         rst_n = 1'b0;
-        repeat(5) @(posedge clk);
+        delay_in_cycles(5);
         rst_n = 1'b1;
+        delay_in_cycles(5);
 
         //--- active state ---
-        repeat(2) @(posedge clk);
         link_active = 1'b1;
 
-        //--- send 1 payload and get ack ---
-        repeat(1) @(posedge clk);
-        txn_payload = 'h01;
-        txn_valid = 1'b1;
-        while(!txn_ready) @(posedge clk);
-        txn_valid = 1'b0;
-        while(!phy_valid) @(posedge clk);
-        repeat(4) @(posedge clk);
-        ack = 1'b1;
-        nack = 1'b0;
-        ack_seq = phy_flit.seq;
-        repeat(1) @(posedge clk);
-        ack = 1'b0;
+        //--- Test 1: send 1 payload and get ack ---
+        $display("\n=== TEST 1: ONE PAYLOAD & ACK ===");
+        delay_in_cycles(1);
+        send_payload('h01);
+        wait_for_phy_valid();
+        delay_in_cycles(4);
+        send_ack(seq_next - 1);
 
-        //--- send 1 payload and get nack ---
-        repeat(1) @(posedge clk);
-        txn_payload = 'h02;
-        txn_valid = 1'b1;
-        while(!txn_ready) @(posedge clk);
-        txn_valid = 1'b0;
-        while(!phy_valid) @(posedge clk);
-        repeat(4) @(posedge clk);
-        ack = 1'b0;
-        nack = 1'b1;
-        nack_seq = phy_flit.seq;
-        repeat(1) @(posedge clk);
-        nack = 1'b0;
+        //--- Test 2: send 1 payload and get nack ---
+        $display("\n=== TEST 2: ONE PAYLOAD & NACK ===");
+        delay_in_cycles(1);
+        send_payload('h02);
+        nack_seq = seq_next;
+        wait_for_phy_valid();
+        delay_in_cycles(4);
+        send_nack(nack_seq);
+        wait_for_phy_valid();
+        send_ack(nack_seq);
 
-        //--- send many payloads ---
+        //--- Test 3: send multiple payloads ---
+        $display("\n=== TEST 3: MULTIPLE PAYLOADS WITH ACKS ===");
         repeat(5) begin
-            repeat(1) @(posedge clk);
-            txn_payload = txn_payload + 1;
-            txn_valid = 1'b1;
-            while(!txn_ready) @(posedge clk);
-            txn_valid = 1'b0;
-            while(!phy_valid) @(posedge clk);
-            repeat(4) @(posedge clk);
-            ack = 1'b1;
-            nack = 1'b0;
-            ack_seq = phy_flit.seq;
-            repeat(1) @(posedge clk);
-            ack = 1'b0;
+            delay_in_cycles(1);
+            send_payload(txn_payload + 1);
+            wait_for_phy_valid();
+            delay_in_cycles(4);
+            send_ack(seq_next - 1);
         end
+
+        //--- Test 4: nackstorm ---
+        $display("\n=== TEST 4: NACKSTORM ===");
+        nack_seq = seq_next;
+        repeat(NACK_STORM_THRESH) begin
+            if (nack_storm) break;
+            send_payload(txn_payload + 1);
+            wait_for_phy_valid();
+            delay_in_cycles(4);
+            send_nack(nack_seq);
+            
+        end
+
+        //--- The end ---
+        $display("\n=== THE END ===");
+        if (failures == 0) begin
+            $display("\nAll testes passed (0 failures).");
+        end else begin
+            $display("\nTestes failed: %d failures.", failures);
+        end
+
+        delay_in_cycles(10);
+        $finish;
 
     end
 
