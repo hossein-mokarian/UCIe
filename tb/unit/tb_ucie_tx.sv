@@ -28,6 +28,9 @@ module tb_ucie_tx;
     logic phy_valid;  // ctrl
 
     integer failures;
+    ucie_flit_t exp_flit;
+    logic [CRC_W-1:0] exp_crc;
+    logic [SEQ_W-1:0] exp_seq;
 
 
     uice_tx_framer dut_tx_framer (
@@ -84,9 +87,33 @@ module tb_ucie_tx;
     always #5 clk = ~clk;
 
 
+    function set_exp_flit;
+        // $display("seq_next: %d", seq_next); // Use it for debug
+        exp_flit.seq = seq_next;
+        exp_flit.sop = 1'b1;
+        exp_flit.eop = 1'b1;
+        exp_flit.payload = txn_payload;
+        exp_flit.crc = calc_crc16_f({exp_flit.seq, exp_flit.sop, exp_flit.eop, exp_flit.payload});
+    endfunction
+
+    function check_flit;
+        if (phy_valid) begin
+            $display("[INFO] Check phy_flit: expected = %h, got = %h", exp_flit, phy_flit);
+            if (phy_flit != exp_flit) begin
+                failures++;
+                $error("FAILED: Incorrect phy_flit");
+            end else begin
+                $display("[SECESSFUL] Correct phy_flit");
+            end
+        end
+    endfunction
+
+    
     task send_payload(logic [PAYLOAD_W-1:0] payload);
         txn_payload = payload;
         txn_valid = 1'b1;
+        @(negedge clk);
+        set_exp_flit();
         @(posedge clk);
         while (!txn_ready && !nack_storm && link_active && dut_tx_ctrl.credit_grant) @(posedge clk); // Todo: Add timeout
         txn_valid = 1'b0;
@@ -145,8 +172,10 @@ module tb_ucie_tx;
         //--- Test 1: send 1 payload and get ack ---
         $display("\n=== TEST 1: ONE PAYLOAD & ACK ===");
         delay_in_cycles(1);
+        set_exp_flit();
         send_payload('h01);
         wait_for_phy_valid();
+        check_flit();
         delay_in_cycles(4);
         send_ack(seq_next - 1);
 
@@ -156,9 +185,12 @@ module tb_ucie_tx;
         send_payload('h02);
         nack_seq = seq_next;
         wait_for_phy_valid();
+        check_flit();
         delay_in_cycles(4);
+        $display("Sending nack ...");
         send_nack(nack_seq);
         wait_for_phy_valid();
+        check_flit();
         send_ack(nack_seq);
 
         //--- Test 3: send multiple payloads ---
@@ -167,15 +199,30 @@ module tb_ucie_tx;
             delay_in_cycles(1);
             send_payload(txn_payload + 1);
             wait_for_phy_valid();
+            check_flit();
             delay_in_cycles(4);
             send_ack(seq_next - 1);
         end
 
         //--- Test 4: backpressure ---
         $display("\n=== TEST 4: CREDIT-BASED FLOW CONTROL ===");
+        ack_seq = seq_next;
         repeat (CREDIT_INIT + 1) begin
             send_payload(txn_payload + 1);
             wait_for_phy_valid();
+            check_flit();
+        end
+
+        if (!dut_tx_ctrl.credit_grant) begin
+            $display("[SECESSFUL] creadit_grant is low.");
+        end else begin
+            $error("FAILD: Incorrect creadit_grant(nack_storm = 1)!");
+            failures++;
+        end
+
+        repeat(CREDIT_INIT) begin
+            send_ack(ack_seq);
+            ack_seq++;
         end
 
         //--- Test 5: nackstorm ---
@@ -184,17 +231,27 @@ module tb_ucie_tx;
         repeat(NACK_STORM_THRESH) begin
             send_payload(txn_payload + 1);
             wait_for_phy_valid();
+            check_flit();
             delay_in_cycles(4);
             send_nack(nack_seq);
+        end
+
+        delay_in_cycles(1);
+        if (nack_storm) begin
+            $display("[SECESSFUL] nack_storm is high.");
+        end else begin
+            $error("FAILD: Incorrect nack_storm(nack_storm = 0)!");
+            failures++;
         end
 
         //--- The end ---
         $display("\n=== THE END ===");
         if (failures == 0) begin
-            $display("\nAll testes passed (0 failures).");
+            $display("\nAll tests passed (0 failures).");
         end else begin
-            $display("\nTestes failed: %d failures.", failures);
+            $display("\nTests failed: %d failures.", failures);
         end
+        $display("\n===============");
 
         delay_in_cycles(10);
         $finish;
