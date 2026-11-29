@@ -103,7 +103,7 @@ module tb_ucie_tx;
                 failures++;
                 $error("FAILED: Incorrect phy_flit");
             end else begin
-                $display("[SECESSFUL] Correct phy_flit");
+                $display("[SECCESSFUL] Correct phy_flit");
             end
         end
     endfunction
@@ -214,7 +214,7 @@ module tb_ucie_tx;
         end
 
         if (!dut_tx_ctrl.credit_grant) begin
-            $display("[SECESSFUL] creadit_grant is low.");
+            $display("[SECCESSFUL] creadit_grant is low.");
         end else begin
             $error("FAILD: Incorrect creadit_grant(nack_storm = 1)!");
             failures++;
@@ -238,7 +238,7 @@ module tb_ucie_tx;
 
         delay_in_cycles(1);
         if (nack_storm) begin
-            $display("[SECESSFUL] nack_storm is high.");
+            $display("[SECCESSFUL] nack_storm is high.");
         end else begin
             $error("FAILD: Incorrect nack_storm(nack_storm = 0)!");
             failures++;
