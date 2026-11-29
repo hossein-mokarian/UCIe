@@ -4,7 +4,7 @@ import ucie_pkg::*;
 
 module tb_ucie_tx;
 
-    localparam int REPLAY_BUFF_W = CREDIT_INIT;
+    localparam int REPLAY_BUFF_W = {SEQ_W{1'b1}}; // Todo: CREDIT_INIT [What is the exact value of REPLAY BUFFER DEPTH?]
     localparam int CNT_W = 5;
 
     logic clk;
@@ -48,7 +48,7 @@ module tb_ucie_tx;
     );
 
     ucie_tx_ctrl #(
-        .REPLAY_BUFF_W({SEQ_W{1'b1}}), // Todo: REPLAY_BUFF_W [What is the exact value of REPLAY BUFFER DEPTH?]
+        .REPLAY_BUFF_W(REPLAY_BUFF_W),
         .CNT_W(CNT_W)
     ) dut_tx_ctrl (
         //--- General ---
@@ -88,12 +88,12 @@ module tb_ucie_tx;
         txn_payload = payload;
         txn_valid = 1'b1;
         @(posedge clk);
-        while (!txn_ready) @(posedge clk); // Todo: Add timeout
+        while (!txn_ready && !nack_storm && link_active && dut_tx_ctrl.credit_grant) @(posedge clk); // Todo: Add timeout
         txn_valid = 1'b0;
     endtask
 
     task wait_for_phy_valid;
-        while(!phy_valid) @(posedge clk);  // Todo: Add timeout
+        while(!phy_valid && link_active && dut_tx_ctrl.credit_grant) @(posedge clk);  // Todo: Add timeout
     endtask
 
     task delay_in_cycles(integer cycles);
@@ -171,16 +171,21 @@ module tb_ucie_tx;
             send_ack(seq_next - 1);
         end
 
-        //--- Test 4: nackstorm ---
-        $display("\n=== TEST 4: NACKSTORM ===");
+        //--- Test 4: backpressure ---
+        $display("\n=== TEST 4: CREDIT-BASED FLOW CONTROL ===");
+        repeat (CREDIT_INIT + 1) begin
+            send_payload(txn_payload + 1);
+            wait_for_phy_valid();
+        end
+
+        //--- Test 5: nackstorm ---
+        $display("\n=== TEST 5: NACKSTORM ===");
         nack_seq = seq_next;
         repeat(NACK_STORM_THRESH) begin
-            if (nack_storm) break;
             send_payload(txn_payload + 1);
             wait_for_phy_valid();
             delay_in_cycles(4);
             send_nack(nack_seq);
-            
         end
 
         //--- The end ---

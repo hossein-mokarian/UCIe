@@ -37,7 +37,7 @@ module uice_tx_framer_v1 (
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-                seq_count <= '0;
+            seq_count <= '0;
         end else if (flit_sent) begin
             seq_count <= seq_count + 1;
         end
