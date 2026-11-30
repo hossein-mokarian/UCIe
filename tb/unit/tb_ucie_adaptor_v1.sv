@@ -151,7 +151,7 @@ module tb_ucie_adaptor_v1;
     
     initial begin
         $dumpfile("tb_ucie_adaptor_v1.vcd");
-        $dumvars(0, tb_ucie_adaptor_v1);
+        $dumpvars(0, tb_ucie_adaptor_v1);
     end    
 
 endmodule

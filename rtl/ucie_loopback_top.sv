@@ -153,7 +153,7 @@ module ucie_loopback_top #(
         .credit_return_out(rx_credit_return_chann),
 
         //--- crtl ---
-        .corrupt_en(corrupt_en)
+        .corrupted_en(corrupted_en)
     );
 
 

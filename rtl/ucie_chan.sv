@@ -29,19 +29,19 @@ module ucie_chan #(
     output logic credit_return_out,
 
     //--- crtl ---
-    input logic corrupt_en
+    input logic corrupted_en
 );
 
     ucie_flit_t corrupted_phy_flit;
 
     ucie_flit_t phy_flit[TX_CH_DELAY];
-    logic [TX_CH_DELAY] phy_valid;
+    logic [TX_CH_DELAY-1:0] phy_valid;
 
-    logic ack[RX_CH_DELAY];
+    logic [RX_CH_DELAY-1:0] ack;
     logic [SEQ_W-1:0] ack_seq[RX_CH_DELAY];
-    logic nack[RX_CH_DELAY];
+    logic [RX_CH_DELAY-1:0] nack;
     logic [SEQ_W-1:0] nack_seq[RX_CH_DELAY];
-    logic credit_return[RX_CH_DELAY];
+    logic [RX_CH_DELAY-1:0] credit_return;
 
 
     assign corrupted_phy_flit = phy_flit_in >> 1;
@@ -54,12 +54,12 @@ module ucie_chan #(
                 phy_valid <= '0;
             end
         end else begin
-            phy_flit[0] <= corrupt_en ? corrupted_phy_flit : phy_flit_in;
+            phy_flit[0] <= corrupted_en ? corrupted_phy_flit : phy_flit_in;
             phy_valid[0] <= phy_valid_in;
 
             for (int i = 0; i < TX_CH_DELAY - 1; i++) begin
                 phy_flit[i + 1] <= phy_flit[i];
-                phy_valid[i + 1] <= phy_flit[i];
+                phy_valid[i + 1] <= phy_valid[i];
             end
         end
     end

@@ -92,10 +92,12 @@ module ucie_tx_ctrl #(
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             credit_count <= CREDIT_INIT;
-        end else if ((state == S_NEW_FLIT) && (credit_count > 0) && phy_valid) begin
-            credit_count <= credit_count - 1 + (credit_return ? 1'b1 : 1'b0);
-        end if ((state != S_IDLE) && credit_return) begin
-            credit_count <= credit_count + 1;
+        // end else if ((state == S_NEW_FLIT) && (credit_count > 0) && phy_valid) begin
+        //     credit_count <= credit_count - 1 + (credit_return ? 1'b1 : 1'b0);
+        // end if ((state != S_IDLE) && credit_return) begin
+        //     credit_count <= credit_count + 1;
+        end else if (state != S_IDLE) begin
+            credit_count <= credit_count - ((phy_valid && new_flit_mode) ? 1'b1 : 1'b0) + (credit_return ? 1'b1 : 1'b0); // Todo: 
         end
     end
 
