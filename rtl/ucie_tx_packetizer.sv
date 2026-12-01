@@ -36,6 +36,8 @@ module ucie_tx_packetizer(
 
     pt_state_e state;
 
+    logic in_pkt_mode;
+
     logic [MAX_FLITS*PAYLOAD_W-1:0] payload;
     logic [$clog2(MAX_FLITS)-1:0] flit_cnt;
     logic [$clog2(MAX_FLITS)-1:0] pkt_len;
@@ -58,11 +60,14 @@ module ucie_tx_packetizer(
     end
 
 
+    assign in_pkt_mode = (state != S_PT_IDLE);
+
+
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             flit_cnt <= '0;
         end else if (ctrl_ready) begin
-            if (state != S_PT_IDLE) begin
+            if (in_pkt_mode) begin
                 flit_cnt <= flit_cnt + 1;
             end else begin
                 flit_cnt <= '0;
@@ -71,8 +76,8 @@ module ucie_tx_packetizer(
     end
 
 
-    assign sop = (pkt_len == 'd1) || (state == S_PT_SOP);
-    assign eop = (pkt_len == 'd1) || (state == S_PT_EOP);
+    assign sop = (state == S_PT_SOP);
+    assign eop = (state == S_PT_SOP && pkt_len == 'd1) || (state == S_PT_EOP);
 
 
     always_ff @(posedge clk or negedge rst_n) begin
@@ -86,11 +91,11 @@ module ucie_tx_packetizer(
     end
 
     
-    assign chunk_data = (payload >> (flit_cnt * SHIFT_AMT)) && MASK;
-    assign chunk_valid = (state != S_PT_IDLE) && ctrl_ready;
+    assign chunk_data = (payload >> (flit_cnt * SHIFT_AMT)) & MASK;
+    assign chunk_valid = in_pkt_mode && ctrl_ready;
 
 
-    assign txn_ready = ctrl_ready && (state == S_PT_EOP);
+    assign txn_ready = ctrl_ready && (state == S_PT_EOP || (state == S_PT_SOP && txn_len == 'd1));
 
 
     //--- SVA ---
@@ -107,7 +112,7 @@ module ucie_tx_packetizer(
 
     property p_eop;
         @(posedge clk or negedge rst_n)
-        eop |-> (flit_cnt == (txn_len - 1) && state == S_PT_EOP);
+        eop |-> ((flit_cnt == (txn_len - 1) && state == S_PT_EOP) || (state == S_PT_SOP && flit_cnt == '0));
     endproperty
 
     property p_single_flit;
