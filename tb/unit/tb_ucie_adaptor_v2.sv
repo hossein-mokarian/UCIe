@@ -299,29 +299,29 @@ module tb_ucie_adaptor_v2;
         end
 
         //--- Test 3: send one flit with corruption ---
-        // $display("\n=== TEST 3: SEND ONE FLIT & CORRUPTION ===");
-        // delay_in_cycles(1);
-        // corrupted_en = 1'b1;
-        // send_payload('h66, 'd1);
-        // corrupted_en = 1'b0;
+        $display("\n=== TEST 3: SEND ONE FLIT & CORRUPTION ===");
+        delay_in_cycles(1);
+        corrupted_en = 1'b1;
+        send_payload('h66, 'd1);
+        corrupted_en = 1'b0;
 
-        // while(!dut.rx_nack_chann) @(posedge clk);
-        // $display("\n+++ TEST 3: RESULT +++");
-        // $display("[INFO] time=%t", $time);
-        // if (dut.rx_nack_chann) begin
-        //     $display("[SECCESSFUL] RX sends nack correctly. nack_seq = %d", dut.rx_nack_seq_chann);
-        // end else begin
-        //     $error("[FAIELD] No nack for incorrect flit!");
-        //     // failures++;
-        // end
+        while(!dut.rx_nack_chann) @(posedge clk);
+        $display("\n+++ TEST 3: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        if (dut.rx_nack_chann) begin
+            $display("[SECCESSFUL] RX sends nack correctly. nack_seq = %d", dut.rx_nack_seq_chann);
+        end else begin
+            $error("[FAIELD] No nack for incorrect flit!");
+            // failures++;
+        end
 
-        // while(!dut.rx_ack_chann) @(posedge clk);
-        // if (dut.rx_ack_chann) begin
-        //     $display("[SECCESSFUL] RX sends ack correctly for replay mode. ack_seq = %d", dut.rx_ack_seq_chann);
-        // end else begin
-        //     $error("[FAIELD] No ack for correct flit in replay mode!");
-        //     // failures++;
-        // end
+        while(!dut.rx_ack_chann) @(posedge clk);
+        if (dut.rx_ack_chann) begin
+            $display("[SECCESSFUL] RX sends ack correctly for replay mode. ack_seq = %d", dut.rx_ack_seq_chann);
+        end else begin
+            $error("[FAIELD] No ack for correct flit in replay mode!");
+            // failures++;
+        end
 
         //--- Test 4: back pressure ----
         // $display("\n=== TEST 4: BACK PRESSURE ===");
