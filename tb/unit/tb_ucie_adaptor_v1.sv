@@ -236,34 +236,36 @@ module tb_ucie_adaptor_v1;
         mb_locked = 1'b1;
         @(posedge clk)
         mb_locked = 1'b0;
+        while(!dut.link_active) @(posedge clk); // Todo: Add timeout
+        $display("[INFO] link_fsm is in ACTIVE state.");
 
-        //--- Test 1: send one flit without corruption ---
-        $display("\n=== TEST 1: SEND ONE FLIT & NO CORRUPTION ===");
+        //--- Test 2: send one flit without corruption ---
+        $display("\n=== TEST 2: SEND ONE FLIT & NO CORRUPTION ===");
         delay_in_cycles(1);
         send_payload('h55);
 
         while(!dut.rx_ack_chann) @(posedge clk);
-        $display("\n+++ TEST 1: RESULT +++");
+        $display("\n+++ TEST 2: RESULT +++");
         $display("[INFO] time=%t", $time);
         if (dut.rx_ack_chann) begin
-            $display("[SECCESSFUL] RX sends ack correctly. ack_seq = %d", dut.rx_ack_seq_chann);
+            $display("[SUCCESSFUL] RX sends ack correctly. ack_seq = %d", dut.rx_ack_seq_chann);
         end else begin
             $error("[FAIELD] No ack for correct flit!");
             // failures++;
         end
 
-        //--- Test 2: send one flit with corruption ---
-        $display("\n=== TEST 2: SEND ONE FLIT & CORRUPTION ===");
+        //--- Test 3: send one flit with corruption ---
+        $display("\n=== TEST 3: SEND ONE FLIT & CORRUPTION ===");
         delay_in_cycles(1);
         corrupted_en = 1'b1;
         send_payload('h66);
         corrupted_en = 1'b0;
 
         while(!dut.rx_nack_chann) @(posedge clk);
-        $display("\n+++ TEST 2: RESULT +++");
+        $display("\n+++ TEST 3: RESULT +++");
         $display("[INFO] time=%t", $time);
         if (dut.rx_nack_chann) begin
-            $display("[SECCESSFUL] RX sends nack correctly. nack_seq = %d", dut.rx_nack_seq_chann);
+            $display("[SUCCESSFUL] RX sends nack correctly. nack_seq = %d", dut.rx_nack_seq_chann);
         end else begin
             $error("[FAIELD] No nack for incorrect flit!");
             // failures++;
@@ -271,14 +273,14 @@ module tb_ucie_adaptor_v1;
 
         while(!dut.rx_ack_chann) @(posedge clk);
         if (dut.rx_ack_chann) begin
-            $display("[SECCESSFUL] RX sends ack correctly for replay mode. ack_seq = %d", dut.rx_ack_seq_chann);
+            $display("[SUCCESSFUL] RX sends ack correctly for replay mode. ack_seq = %d", dut.rx_ack_seq_chann);
         end else begin
             $error("[FAIELD] No ack for correct flit in replay mode!");
             // failures++;
         end
 
-        //--- Test 3: back pressure ----
-        $display("\n=== TEST 3: BACK PRESSURE ===");
+        //--- Test 4: back pressure ----
+        $display("\n=== TEST 4: BACK PRESSURE ===");
         delay_in_cycles(1);
         corrupted_en = 1'b0;
         txn_payload = 'h00;
@@ -287,12 +289,12 @@ module tb_ucie_adaptor_v1;
             send_payload(txn_payload + 1);
         end
 
-        $display("\n+++ TEST 3: RESULT +++");
+        $display("\n+++ TEST 4: RESULT +++");
         $display("[INFO] time=%t", $time);
         delay_in_cycles(4);
 
-        //--- Test 4: nack storm ---
-        $display("\n=== TEST 4: NACKSTORM ===");
+        //--- Test 5: nack storm ---
+        $display("\n=== TEST 5: NACKSTORM ===");
         delay_in_cycles(1);
         corrupted_en = 1'b1;
         txn_payload = 'h77;
@@ -300,10 +302,10 @@ module tb_ucie_adaptor_v1;
 
         while(!nack_storm) @(posedge clk); // Todo: Add timeout
         corrupted_en = 1'b0;
-        $display("\n+++ TEST 4: RESULT +++");
+        $display("\n+++ TEST 5: RESULT +++");
         $display("[INFO] time=%t", $time);
         if (nack_storm) begin
-            $display("[SECCEFULL] nack_storm is high correctly");
+            $display("[SUCCESSFUL] nack_storm is high correctly");
         end else begin
             $error("[FAILED] no nack_storm!");
             // failures++;
@@ -316,7 +318,7 @@ module tb_ucie_adaptor_v1;
         mb_locked = 1'b0;
         while(!dut.link_active) @(posedge clk); // Todo: Add timeout
         if (dut.link_active) begin
-            $display("[SECCEFULL] active_link = 1, link_fsm goes back to the ACTIVE state");
+            $display("[SUCCESSFUL] active_link = 1, link_fsm goes back to the ACTIVE state");
         end else begin
             $error("[FAILED] no transition to ACTIVE state!");
             // failures++;

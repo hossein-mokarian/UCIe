@@ -107,7 +107,7 @@ module tb_ucie_rx;
         wait_for_ack();
 
         if (ack && credit_return) begin
-            $display("[SECCESSFUL] Rx returns ack for correct crc.");
+            $display("[SUCCESSFUL] Rx returns ack for correct crc.");
         end else begin
             $error("FAILED: Rx does not generate ack signal.");
             failures++;
@@ -117,7 +117,7 @@ module tb_ucie_rx;
         if (payload_out != flit_in.payload) begin
             $error("FAILED: payload_out is not correct.");
         end else begin
-            $display("[SECCESSFUL] Rx module gets the right payload value.");
+            $display("[SUCCESSFUL] Rx module gets the right payload value.");
         end
 
         //--- Test 2: flit with wrong crc ---
@@ -127,14 +127,14 @@ module tb_ucie_rx;
         wait_for_nack();
 
         if (nack) begin
-            $display("[SECCESSFUL] Rx returns nack for wrong crc.");
+            $display("[SUCCESSFUL] Rx returns nack for wrong crc.");
         end else begin
             $error("FAILED: Rx does not generate nack signal.");
             failures++;
         end
 
         if (nack_seq == flit_in.seq) begin
-            $display("[SECCESSFUL] nack_seq is correct.");
+            $display("[SUCCESSFUL] nack_seq is correct.");
         end else begin
             $error("FAILED: nack_seq is not correct.");
         end
@@ -146,14 +146,14 @@ module tb_ucie_rx;
         wait_for_nack();
 
         if (nack) begin
-            $display("[SECCESSFUL] Rx returns nack for wrong seq.");
+            $display("[SUCCESSFUL] Rx returns nack for wrong seq.");
         end else begin
             $error("FAILED: Rx does not generate nack signal.");
             failures++;
         end
 
         if (nack_seq == 1) begin
-            $display("[SECCESSFUL] nack_seq is correct.");
+            $display("[SUCCESSFUL] nack_seq is correct.");
         end else begin
             $error("FAILED: nack_seq is not correct.");
         end
