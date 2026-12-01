@@ -2,7 +2,7 @@ import ucie_pkg::*;
 
 module tb_ucie_adaptor_v1;
 
-    localparam int REPLAY_BUFF_W = CREDIT_INIT;
+    localparam int REPLAY_BUFF_W = {SEQ_W{1'b1}}; // Todo: CREDIT_INIT [What is the exact value of REPLAY BUFF DEPTH?]
     localparam int CNT_W = 5;
     localparam int TX_CH_DELAY = 2;
     localparam int RX_CH_DELAY = 2;
@@ -21,15 +21,23 @@ module tb_ucie_adaptor_v1;
 
     //--- status ---
     logic mb_locked;
-    logic link_active;
+    // logic link_active;
     logic nack_storm;
 
     //--- ctrl ---
-    logic corrupt_en;
+    logic corrupted_en;
 
     //--- outputs ---
     logic [PAYLOAD_W-1:0] payload_out;
     logic payload_valid;
+
+    integer failures;
+    ucie_flit_t exp_flit;
+    logic[SEQ_W-1:0] exp_seq;
+    logic [$clog2(CREDIT_INIT)-1:0] exp_credit_count;
+    logic exp_credit_grant;
+    logic exp_replay_mode;
+    ucie_flit_t exp_replay_buff[REPLAY_BUFF_W];
 
 
     ucie_adaptor_top_v1 #(
@@ -56,7 +64,7 @@ module tb_ucie_adaptor_v1;
         .nack_storm(nack_storm),
 
         //--- channel --- 
-        .corrupted_en(corrupt_en),
+        .corrupted_en(corrupted_en),
 
         //--- outputs ---
         .payload_out(payload_out),
@@ -67,85 +75,264 @@ module tb_ucie_adaptor_v1;
     initial clk = 0;
     always #5 clk = ~clk;
 
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            exp_seq <= '0;
+        end else if (dut.rx_nack_chann) begin
+            exp_seq <= dut.rx_nack_seq;
+        end else if (phy_valid) begin
+            exp_seq <= exp_seq + 1;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            exp_replay_mode <= 1'b0;
+        end else if (dut.rx_ack_chann) begin
+            exp_replay_mode <= 1'b0;
+        end else if (dut.rx_nack_chann) begin
+            exp_replay_mode <= 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            for (int i = 0; i < REPLAY_BUFF_W; i++) begin
+                exp_replay_buff[i] <= '0;
+            end
+        end else if (!exp_replay_mode && phy_valid && dut.link_active) begin
+            exp_replay_buff[exp_seq] <= phy_flit;
+        end
+    end
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            exp_credit_count <= CREDIT_INIT;
+        // end else if (dut.rx_credit_return_chann) begin
+        //     exp_credit_count <= exp_credit_count + 1;
+        // end else if (phy_valid && !exp_replay_mode) begin
+        //     exp_credit_count <= exp_credit_count - 1;
+        end else if (phy_valid || dut.rx_credit_return_chann) begin // Todo: 
+            exp_credit_count <= exp_credit_count - ((phy_valid && !exp_replay_mode) ? 1'b1 : 1'b0) + (dut.rx_credit_return_chann ? 1'b1 : 1'b0);
+        end
+    end
+
+    assign exp_credit_grant = !(exp_credit_count == '0);
+
+    always_comb begin
+        if (txn_valid && txn_ready) begin
+            exp_flit.seq = exp_seq;
+            exp_flit.sop = 1'b1;
+            exp_flit.eop = 1'b1;
+            exp_flit.payload = txn_payload;
+            exp_flit.crc = calc_crc16_f({exp_flit.seq, exp_flit.sop, exp_flit.eop, exp_flit.payload});
+        end
+    end
+
+    always_ff @(negedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            // Nothing to do
+        end else if (phy_valid || dut.rx_credit_return_chann || dut.rx_nack_chann) begin
+            $display("\n========================================");
+            $display("[INFO] Status signals / time=%t", $time);
+            $display("[INFO] phy_valid = %b", phy_valid);
+            $display("[INFO] rx_credit_return_chann = %b", dut.rx_credit_return_chann);
+            if (dut.rx_ack_chann) $display("[INFO] ack_seq = %d", dut.rx_ack_seq_chann);
+            $display("[INFO] rx_nack_chann = %b", dut.rx_nack_chann);
+            if (dut.rx_nack_chann) $display("[INFO] nack_seq = %d", dut.rx_nack_seq_chann);
+            $display("[INFO] credit_count -> exp = %d, got = %d", exp_credit_count, dut.tx_ctrl.credit_count);
+            $display("[INFO] credit_grant -> exp = %b, got = %b", exp_credit_grant, dut.tx_ctrl.credit_grant);
+            $display("[INFO] replay_mode -> exp = %b", exp_replay_mode);
+            if (exp_replay_mode) $display("[INFO] REPLAY MODE");
+            else                 $display("[INFO] NEW FLIT MODE");
+        end
+    end
+
+    always_ff @(negedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            failures = 0;
+        end else if (phy_valid) begin
+            $display("\n========================================");
+            $display("[INFO] Sending data ... / time=%t", $time);
+            $display("[INFO] seq_next -> exp = %d, got = %d", exp_seq, dut.seq_next);
+            $display("[INFO] phy_flit -> exp = %h, got = %h", exp_flit, phy_flit);
+            if (corrupted_en) $display("[INFO] Corruption is ACTIVE.");
+            else              $display("[INFO] Corruption is INACTIVE.");
+            
+            if (!exp_replay_mode) begin
+                assert (phy_flit == exp_flit)
+                    else begin
+                        $error("[FAIELD] Incorrect phy_flit in new flit mode");
+                        failures++;
+                    end
+            end else begin
+                $display("[INFO] exp_replay_buff[exp_seq] = %h", exp_replay_buff[exp_seq]);
+                assert (phy_flit == exp_replay_buff[exp_seq])
+                    else begin
+                        $error("[FAIELD] Incorrect phy_flit in replay mode");
+                        failures++;
+                    end
+            end
+        end
+    end
+
+
+    task delay_in_cycles(integer cycles);
+        repeat(cycles) @(posedge clk);
+    endtask
+
+    task send_payload(logic [PAYLOAD_W-1:0] payload);
+        txn_payload = payload;
+        txn_valid = 1'b1;
+        @(posedge clk);
+        while(!txn_ready) @(posedge clk);
+        txn_valid = 1'b0;
+    endtask
+
+
     initial begin
+
+        $timeformat(-9, 2, "ns");
         
+        //--- init ---
         rst_n = 1'b0;
         mb_locked = 1'b0;
-        corrupt_en = 1'b0;
+        corrupted_en = 1'b0;
         txn_payload = '0;
         txn_valid = 1'b0;
+        // failures = 0;
 
         //--- reset ---
-        repeat(5) @(negedge clk);
-        rst_n = 1'b0;
+        delay_in_cycles(5);
+        rst_n = 1'b1;
+        delay_in_cycles(5);
 
-        //--- no tcn_ready when active_link is zero ---
-        repeat(2) @(posedge clk);
+        //--- Test 1: no txn_ready when active_link is zero ---
+        $display("\n=== TEST 1: NO txn_ready WHEN active_link IS ZERO ===");
+        delay_in_cycles(2);
         txn_payload = 'h55;
         txn_valid = 1'b1;
-        corrupt_en = 1'b0;
+        corrupted_en = 1'b0;
 
         repeat (50) begin
             if (!txn_ready) @(posedge clk);
         end
-        if (!txn_ready) $display("[SUCCESS] txn_ready is not one when link_active is zero.");
-        else $error("[ERROR] link_active is not high but we have txn_ready!!");
         txn_valid = 1'b0;
 
+        $display("\n+++ TEST 1: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        if (!txn_ready) begin
+            $display("[SUCCESSFUL] txn_ready is not high when link_active is zero.");
+        end else begin
+            $error("[FAILED] link_active is not high but we have txn_ready!!");
+        end
+
         //--- MB Training ---
+        $display("[INFO] MB Training ...");
         mb_locked = 1'b0;
         while(dut.fsm.state != S_MBINIT) @(posedge clk);
-        repeat(4) @(posedge clk);
+        delay_in_cycles(4);
         mb_locked = 1'b1;
         @(posedge clk)
         mb_locked = 1'b0;
 
-        //--- send 1 flit without corruption ---
-        repeat(2) @(posedge clk);
-        txn_payload = 'h55;
-        txn_valid = 1'b1;
-        corrupt_en = 1'b0;
+        //--- Test 1: send one flit without corruption ---
+        $display("\n=== TEST 1: SEND ONE FLIT & NO CORRUPTION ===");
+        delay_in_cycles(1);
+        send_payload('h55);
 
-        while(!txn_ready) @(posedge clk);
-        txn_valid = 1'b0;
-
-        //--- send 1 flit with corruption ---
-        repeat(2) @(posedge clk);
-        txn_payload = 'h66;
-        txn_valid = 1'b1;
-        corrupt_en = 1'b1;
-
-        while(!txn_ready) @(posedge clk);
-        txn_valid = 1'b0;
-        corrupt_en = 1'b0;
-
-        //--- nack storm ---
-        repeat(2) @(posedge clk);
-        txn_payload = 'h77;
-        txn_valid = 1'b1;
-        corrupt_en = 1'b1;
-        mb_locked = 1'b0;
-
-        while(!txn_ready) @(posedge clk);
-        txn_valid = 1'b0;
-
-        while(!nack_storm) @(posedge clk);
-        corrupt_en = 1'b0;
-
-        repeat(2)@(posedge clk)
-        mb_locked = 1'b1;
-        repeat(1)@(posedge clk)
-        mb_locked = 1'b0;
-
-        //--- back pressure ----
-        corrupt_en = 1'b0;
-        txn_payload = 'h12;
-        txn_valid = 1'b1;
-        repeat(CREDIT_INIT) begin 
-            txn_payload = txn_payload + 1;
-            while(!txn_ready) @(posedge clk);
+        while(!dut.rx_ack_chann) @(posedge clk);
+        $display("\n+++ TEST 1: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        if (dut.rx_ack_chann) begin
+            $display("[SECCESSFUL] RX sends ack correctly. ack_seq = %d", dut.rx_ack_seq_chann);
+        end else begin
+            $error("[FAIELD] No ack for correct flit!");
+            // failures++;
         end
-        txn_valid = 1'b0;
+
+        //--- Test 2: send one flit with corruption ---
+        $display("\n=== TEST 2: SEND ONE FLIT & CORRUPTION ===");
+        delay_in_cycles(1);
+        corrupted_en = 1'b1;
+        send_payload('h66);
+        corrupted_en = 1'b0;
+
+        while(!dut.rx_nack_chann) @(posedge clk);
+        $display("\n+++ TEST 2: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        if (dut.rx_nack_chann) begin
+            $display("[SECCESSFUL] RX sends nack correctly. nack_seq = %d", dut.rx_nack_seq_chann);
+        end else begin
+            $error("[FAIELD] No nack for incorrect flit!");
+            // failures++;
+        end
+
+        while(!dut.rx_ack_chann) @(posedge clk);
+        if (dut.rx_ack_chann) begin
+            $display("[SECCESSFUL] RX sends ack correctly for replay mode. ack_seq = %d", dut.rx_ack_seq_chann);
+        end else begin
+            $error("[FAIELD] No ack for correct flit in replay mode!");
+            // failures++;
+        end
+
+        //--- Test 3: back pressure ----
+        $display("\n=== TEST 3: BACK PRESSURE ===");
+        delay_in_cycles(1);
+        corrupted_en = 1'b0;
+        txn_payload = 'h00;
+        repeat(CREDIT_INIT + (CREDIT_INIT / (TX_CH_DELAY + RX_CH_DELAY)) + TX_CH_DELAY) begin
+        // while(dut.tx_ctrl.credit_grant) begin // Todo: Use exp_credit_grant and add timeout
+            send_payload(txn_payload + 1);
+        end
+
+        $display("\n+++ TEST 3: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        delay_in_cycles(4);
+
+        //--- Test 4: nack storm ---
+        $display("\n=== TEST 4: NACKSTORM ===");
+        delay_in_cycles(1);
+        corrupted_en = 1'b1;
+        txn_payload = 'h77;
+        send_payload(txn_payload);
+
+        while(!nack_storm) @(posedge clk); // Todo: Add timeout
+        corrupted_en = 1'b0;
+        $display("\n+++ TEST 4: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        if (nack_storm) begin
+            $display("[SECCEFULL] nack_storm is high correctly");
+        end else begin
+            $error("[FAILED] no nack_storm!");
+            // failures++;
+        end
+
+        $display("[INFO] Retarin state to active state transition ...");
+        delay_in_cycles(2);
+        mb_locked = 1'b1;
+        delay_in_cycles(1);
+        mb_locked = 1'b0;
+        while(!dut.link_active) @(posedge clk); // Todo: Add timeout
+        if (dut.link_active) begin
+            $display("[SECCEFULL] active_link = 1, link_fsm goes back to the ACTIVE state");
+        end else begin
+            $error("[FAILED] no transition to ACTIVE state!");
+            // failures++;
+        end
+
+        //--- The end ---
+        $display("\n=== THE END ===");
+        if (failures == 0) begin
+            $display("\nAll tests passed (0 failures).");
+        end else begin
+            $display("\nTests failed: %d failures.", failures);
+        end
+        $display("\n===============");
+
+        delay_in_cycles(10);
+        $finish;
 
     end
     

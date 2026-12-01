@@ -241,7 +241,7 @@ module ucie_adaptor_top_v2 #(
         .credit_return_out(rx_credit_return_chann),
 
         //--- crtl ---
-        .corrupt_en(corrupt_en)
+        .corrupted_en(corrupted_en)
     );
 
 endmodule

@@ -78,11 +78,12 @@ module ucie_link_fsm (
     end
 
 
-    assign retrain_ack = mb_locked;
+    assign linkinit_ack = (state == S_LINKINIT); // Todo:
+    assign retrain_ack = mb_locked; // Todo:
 
 
-    assign link_init = (state == link_init);
-    assign link_active = (state == link_active);
+    assign link_init = (state == S_LINKINIT);
+    assign link_active = (state == S_ACTIVE);
 
 
 endmodule

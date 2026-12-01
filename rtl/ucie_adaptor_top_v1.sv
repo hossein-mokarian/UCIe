@@ -77,6 +77,8 @@ module ucie_adaptor_top_v1 #(
         .rst_n(rst_n),
 
         //--- protocol layer ---
+        .sop(1'b1),
+        .eop(1'b1),
         .payload(txn_payload),
 
         //--- ctrl ---
@@ -138,8 +140,12 @@ module ucie_adaptor_top_v1 #(
         // .mb_locked(mb_locked), // Todo: 
 
         //--- output ---
+        .sop(),
+        .eop(),
         .payload_out(payload_out),
         .payload_valid(payload_valid),
+
+        //-- status ---
         .ack(rx_ack),
         .ack_seq(rx_ack_seq),
         .nack(rx_nack),
@@ -177,7 +183,7 @@ module ucie_adaptor_top_v1 #(
         .credit_return_out(rx_credit_return_chann),
 
         //--- crtl ---
-        .corrupt_en(corrupt_en)
+        .corrupted_en(corrupted_en)
     );
 
 endmodule

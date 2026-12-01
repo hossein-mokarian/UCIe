@@ -155,6 +155,8 @@ module ucie_tx_ctrl #(
             end else if (ack) begin
                 nack_storm_cnt <= '0;
             end
+        end else begin
+            nack_storm_cnt <= '0; // Todo:
         end
     end
 

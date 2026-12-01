@@ -114,8 +114,12 @@ module ucie_loopback_top #(
         .flit_valid(phy_valid_chann_out),
 
         //--- output ---
+        .sop(),
+        .eop(),
         .payload_out(payload_out),
         .payload_valid(payload_valid),
+
+        //-- status ---
         .ack(rx_ack),
         .ack_seq(rx_ack_seq),
         .nack(rx_nack),
