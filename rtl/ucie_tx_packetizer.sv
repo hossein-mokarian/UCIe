@@ -107,17 +107,17 @@ module ucie_tx_packetizer(
 
     property p_sop;
         @(posedge clk or negedge rst_n)
-        sop |-> (flit_cnt == '0 && state == S_PT_SOP);
+        sop |-> (flit_cnt == '0 && state == S_PT_SOP); // Todo: Do we need to check [flit_cnt == '0]? I think Checking S_PT_SOP state is enough!
     endproperty
 
     property p_eop;
         @(posedge clk or negedge rst_n)
-        eop |-> ((flit_cnt == (txn_len - 1) && state == S_PT_EOP) || (state == S_PT_SOP && flit_cnt == '0));
+        eop |-> ((flit_cnt == (txn_len - 1) && state == S_PT_EOP) || (state == S_PT_SOP && flit_cnt == '0)); // Todo: flit_cnt == '0 or pkt_len == 'd1?
     endproperty
 
     property p_single_flit;
         @(posedge clk or negedge rst_n)
-        (sop && eop) |-> (txn_len == 'd1);
+        (sop && eop) |-> (txn_len == 'd1); // Todo: txn_len or pkt_len? Ofcourse, txn_payload, txn_len and txn_valid must be stable until txn_ready.
     endproperty
 
     a_txn_ready: assert property(p_txn_ready)
