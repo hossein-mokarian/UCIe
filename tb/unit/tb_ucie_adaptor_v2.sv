@@ -165,7 +165,8 @@ module tb_ucie_adaptor_v2;
     assign exp_chunk_data = (txn_payload >> (exp_flit_cnt*PAYLOAD_W)) & {PAYLOAD_W{1'b1}};
 
     always_comb begin
-        if (txn_valid && txn_ready) begin
+        exp_flit = '0;
+        if (txn_valid) begin
             exp_flit.seq = exp_seq;
             exp_flit.sop = exp_sop;
             exp_flit.eop = exp_eop;
@@ -177,7 +178,7 @@ module tb_ucie_adaptor_v2;
     always_ff @(negedge clk or negedge rst_n) begin
         if (!rst_n) begin
             // Nothing to do
-        end else if (phy_valid || dut.rx_credit_return_chann || dut.rx_nack_chann) begin
+        end else if (phy_valid || dut.rx_credit_return_chann || dut.rx_nack_chann || pkt_valid || pkt_error) begin
             $display("\n========================================");
             $display("[INFO] Status signals / time=%t", $time);
             $display("[INFO] phy_valid = %b", phy_valid);
@@ -190,6 +191,8 @@ module tb_ucie_adaptor_v2;
             $display("[INFO] replay_mode -> exp = %b", exp_replay_mode);
             if (exp_replay_mode) $display("[INFO] REPLAY MODE");
             else                 $display("[INFO] NEW FLIT MODE");
+            if(pkt_valid) $display("[INFO] pkt_valid = 1, pkt_len = %d, pkt_data = %h", pkt_len, pkt_data);
+            if(pkt_error) $display("[INFO] pkt_error = 1");
         end
     end
 
@@ -203,6 +206,8 @@ module tb_ucie_adaptor_v2;
             $display("{INFO} sop -> exp = %b, got = %b", exp_sop, dut.sop);
             $display("{INFO} eop -> exp = %b, got = %b", exp_eop, dut.eop);
             $display("[INFO] flit_cnt -> exp = %d, got = %d", exp_flit_cnt, dut.tx_packetizer.flit_cnt);
+            $display("[INFO] txn_len = %d", txn_len);
+            $display("[INFO] chunk_data -> exp = %h, got = %h", exp_chunk_data, dut.chunk_data);
             $display("[INFO] phy_flit -> exp = %h, got = %h", exp_flit, phy_flit);
             if (corrupted_en) $display("[INFO] Corruption is ACTIVE.");
             else              $display("[INFO] Corruption is INACTIVE.");
@@ -229,7 +234,7 @@ module tb_ucie_adaptor_v2;
         repeat(cycles) @(posedge clk);
     endtask
 
-    task send_payload(logic [PAYLOAD_W-1:0] payload, logic [$clog2(MAX_FLITS)-1:0] len);
+    task send_payload(logic [MAX_FLITS*PAYLOAD_W-1:0] payload, logic [$clog2(MAX_FLITS)-1:0] len);
         txn_payload = payload;
         txn_len = len;
         txn_valid = 1'b1;
@@ -343,8 +348,35 @@ module tb_ucie_adaptor_v2;
         $display("[INFO] time=%t", $time);
         delay_in_cycles(4);
 
-        //--- Test 5: nack storm ---
-        $display("\n=== TEST 5: NACKSTORM ===");
+        //--- Test 5: Multiple flits ---
+        $display("\n=== TEST 5: MULTIPLE FLITS ===");
+        delay_in_cycles(1);
+        corrupted_en = 1'b0;
+        txn_payload[(4*PAYLOAD_W-1):(3*PAYLOAD_W)] = {PAYLOAD_W{1'b0}};
+        txn_payload[(3*PAYLOAD_W-1):(2*PAYLOAD_W)] = 'd3;
+        txn_payload[(2*PAYLOAD_W-1):(1*PAYLOAD_W)] = 'd2;
+        txn_payload[(1*PAYLOAD_W-1):(0*PAYLOAD_W)] = 'd1;
+        send_payload(txn_payload, MAX_FLITS - 1);
+        
+        while(!pkt_valid && !pkt_error) @(posedge clk); // TODO: Add timeout
+        $display("\n+++ TEST 5: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        
+        if (pkt_valid) begin
+            if (pkt_data == txn_payload && pkt_len == txn_len) begin
+                $display("[SUCCESSFUL] correct pkt_data and pkt_len");
+            end else begin
+                $error("[FAILED] Incorrect pkt_data or pkt_len");
+            end
+        end
+
+        if (pkt_error) begin
+            $error("[FAILED] pkt_error is high!!");
+        end
+        delay_in_cycles(1);
+
+        //--- Test 6: nack storm ---
+        $display("\n=== TEST 6: NACKSTORM ===");
         delay_in_cycles(1);
         corrupted_en = 1'b1;
         txn_payload = 'h77;
@@ -352,7 +384,7 @@ module tb_ucie_adaptor_v2;
 
         while(!nack_storm) @(posedge clk); // Todo: Add timeout
         corrupted_en = 1'b0;
-        $display("\n+++ TEST 5: RESULT +++");
+        $display("\n+++ TEST 6: RESULT +++");
         $display("[INFO] time=%t", $time);
         if (nack_storm) begin
             $display("[SUCCESSFUL] nack_storm is high correctly");

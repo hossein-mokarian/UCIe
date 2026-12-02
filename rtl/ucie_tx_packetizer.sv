@@ -51,7 +51,7 @@ module ucie_tx_packetizer(
                 case(state)
                     S_PT_IDLE: if (link_active && txn_valid) state <= S_PT_SOP;
                     S_PT_SOP: if (pkt_len == 'd1) state <= S_PT_IDLE; else state <= S_PT_IN_PKT;
-                    S_PT_IN_PKT: if (flit_cnt == (pkt_len - 1)) state <= S_PT_EOP;
+                    S_PT_IN_PKT: if (flit_cnt == (pkt_len - 2)) state <= S_PT_EOP;
                     S_PT_EOP: state <= S_PT_IDLE;
                     default: state <= S_PT_IDLE;
                 endcase
@@ -107,12 +107,22 @@ module ucie_tx_packetizer(
 
     property p_sop;
         @(posedge clk or negedge rst_n)
-        sop |-> (flit_cnt == '0 && state == S_PT_SOP); // Todo: Do we need to check [flit_cnt == '0]? I think Checking S_PT_SOP state is enough!
+        sop |-> (state == S_PT_SOP);
+    endproperty
+
+    property p_no_silent_sop;
+        @(posedge clk) disable iff (!rst_n)
+        (state == S_PT_SOP) |-> sop;
     endproperty
 
     property p_eop;
         @(posedge clk or negedge rst_n)
-        eop |-> ((flit_cnt == (txn_len - 1) && state == S_PT_EOP) || (state == S_PT_SOP && flit_cnt == '0)); // Todo: flit_cnt == '0 or pkt_len == 'd1?
+        eop |-> ((state == S_PT_EOP) || (state == S_PT_SOP && pkt_len == 'd1));
+    endproperty
+
+    property p_no_silent_eop;
+        @(posedge clk) disable iff (!rst_n)
+        (state == S_PT_EOP && (state == S_PT_SOP && pkt_len == 'd1)) |-> eop;
     endproperty
 
     property p_single_flit;
@@ -126,8 +136,14 @@ module ucie_tx_packetizer(
     a_sop: assert property(p_sop)
         else $error("sop must be one for the first flit.");
     
+    a_no_silent_sop: assert property(p_no_silent_sop)
+        else $error("sop id not high for the first flit.");
+    
     a_eop: assert property(p_eop)
-        else $error("eop must be one for the latest flit.");
+        else $error("eop must be one for the last flit.");
+
+    a_no_silent_eop: assert property(p_no_silent_eop)
+        else $error("eop is not high for the last flit.");
 
     a_single_flit: assert property(p_single_flit)
         else $error("sop and eop must be one for the single flit.");

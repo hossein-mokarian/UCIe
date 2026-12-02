@@ -86,10 +86,10 @@ module ucie_rx_deframer(
     
     always_comb begin
         txn_data = '0;
-        txn_data[PAYLOAD_W-1:0] = payload;
+        txn_data |= payload << (flit_cnt * PAYLOAD_W);
         if (last_flit) begin
             for (int i = 0; i < (flit_cnt); i++) begin
-                txn_data |= (sr_data[i] << (i * PAYLOAD_W));
+                txn_data |= (sr_data[i] << ((flit_cnt - 1 - i) * PAYLOAD_W));
             end
         end
     end
