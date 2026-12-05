@@ -1,5 +1,11 @@
 # UCIe Adapter Controller
 
+<!-- ![UCIe (Universal Chiplet Interconnect Express)](./img/ucie_banner.drawio.png) -->
+
+<p align="center">
+  <img src="./img/ucie_banner.drawio.png" />
+</p>
+
 A SystemVerilog implementation of the UCIe Adapter-layer digital core: framing, sequencing, CRC, credit-based flow control, go-back-N replay, and link training FSM.
 
 > Scope: Adapter + simplified Protocol shim. PHY is a behavioral channel model in testbench only.
