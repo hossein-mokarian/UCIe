@@ -31,7 +31,10 @@ module ucie_adaptor_top_v2 #(
     output logic [(MAX_FLITS*PAYLOAD_W)-1:0] pkt_data,
     output logic [$clog2(MAX_FLITS):0] pkt_len,
     output logic pkt_valid,
-    output logic pkt_error
+    output logic pkt_error,
+
+    //--- deframer ---
+    input logic deframer_ready
 );
 
     logic sop;
@@ -50,6 +53,10 @@ module ucie_adaptor_top_v2 #(
     logic rx_eop;
     logic [PAYLOAD_W-1:0] payload_out;
     logic payload_valid;
+
+    logic fifo_full;
+    logic fifo_empty;
+    logic [2+PAYLOAD_W-1:0] fifo_out;
 
     logic rx_ack;
     logic [SEQ_W-1:0] rx_ack_seq;
@@ -183,11 +190,37 @@ module ucie_adaptor_top_v2 #(
         .eop(rx_eop),
         .payload_out(payload_out),
         .payload_valid(payload_valid),
+        .fifo_full(fifo_full),
+        .fifo_empty(fifo_empty),
+        .fifo_pop(deframer_ready),
+
+        //-- status ---
         .ack(rx_ack),
         .ack_seq(rx_ack_seq),
         .nack(rx_nack),
         .nack_seq(rx_nack_seq),
         .credit_return(rx_credit_return)
+    );
+
+
+    ucie_rx_fifo #(
+        .FIFO_D(CREDIT_INIT)
+    ) rx_fifo (
+        //--- General ---
+        .clk(clk),
+        .rst_n(rst_n),
+
+        //--- write ---
+        .w_data({rx_sop, rx_eop, payload_out}),
+        .push(payload_valid),
+
+        //--- read ---
+        .pop(deframer_ready),
+        .r_data(fifo_out),
+
+        //--- status ---
+        .full(fifo_full),
+        .empty(fifo_empty)
     );
 
 
@@ -197,10 +230,10 @@ module ucie_adaptor_top_v2 #(
         .rst_n(rst_n),
 
         //--- rx ---
-        .sop(rx_sop),
-        .eop(rx_eop),
-        .payload(payload_out),
-        .payload_valid(payload_valid),
+        .sop(fifo_out[PAYLOAD_W+1]), // rx_sop
+        .eop(fifo_out[PAYLOAD_W]), // rx_eop
+        .payload(fifo_out[PAYLOAD_W-1:0]), // payload_out
+        .payload_valid(deframer_ready && !fifo_empty), // payload_valid
 
         //--- output ---
         .txn_data(pkt_data),
@@ -208,6 +241,7 @@ module ucie_adaptor_top_v2 #(
         .txn_valid(pkt_valid),
 
         //--- status ---
+        .ready(deframer_ready),
         .pkt_error(pkt_error)
     );
 

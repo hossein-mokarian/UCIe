@@ -17,6 +17,7 @@ module ucie_rx_deframer(
     output logic txn_valid,
 
     //--- status ---
+    input logic ready,
     output logic pkt_error
 );
 

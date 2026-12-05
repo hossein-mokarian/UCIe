@@ -6,6 +6,7 @@ package ucie_pkg;
     parameter int SEQ_W             = 8;
     parameter int CRC_W             = 16;
     parameter int CREDIT_INIT       = 10;
+    parameter int REPLAY_BUFF_W     = CREDIT_INIT; // DESIGN RULE: REPLAY_BUFF_W >= CREDIT_INIT, else aliasing.
     parameter int NACK_STORM_THRESH = 5;
 
     typedef struct packed {

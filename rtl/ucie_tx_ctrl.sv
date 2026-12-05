@@ -64,7 +64,7 @@ module ucie_tx_ctrl #(
                 case (state)
                     S_IDLE: if (link_active && !nack_storm) state <= S_NEW_FLIT;
                     S_NEW_FLIT: if (nack) state <= S_REPLAY;
-                    S_REPLAY: if (replay_ptr == (seq - 1)) state <= S_NEW_FLIT;
+                    S_REPLAY: if (replay_ptr == (seq - 1)) state <= S_NEW_FLIT; // Todo: It is beeter to use (replay_ptr + 1 == seq)
                     default: state <= S_IDLE;
                 endcase
             end
@@ -118,7 +118,7 @@ module ucie_tx_ctrl #(
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             replay_ptr <= '0;
-        end else if (state != S_IDLE && nack) begin
+        end else if (state == S_NEW_FLIT && nack) begin // state != S_IDLE Todo: Use state == S_NEW_FLIT. It must not accept new nack while handling the already nack
             replay_ptr <= nack_seq;
         end else if (replay_mode) begin
             replay_ptr <= replay_ptr + 1;
@@ -151,7 +151,7 @@ module ucie_tx_ctrl #(
             nack_storm_cnt <= '0;
         end else if (state != S_IDLE) begin
             if (nack) begin
-                nack_storm_cnt <= nack_storm_cnt + 1;
+                nack_storm_cnt <= nack_storm_cnt + 1; // nack is counted in both mode: new flit and replay modes
             end else if (ack) begin
                 nack_storm_cnt <= '0;
             end
@@ -161,6 +161,49 @@ module ucie_tx_ctrl #(
     end
 
     assign  nack_storm = (nack_storm_cnt >= NACK_STORM_THRESH);
+
+
+    //--- SVA ---
+
+    property p_no_nack_for_seq_outside_of_valid_range;
+        @(posedge clk) disable iff (!rst_n)
+        nack |-> (nack_seq < seq_next);
+    endproperty
+
+    property p_credit_count_less_than_credit_int;
+        @(posedge clk) disable iff (!rst_n)
+        credit_count <= CREDIT_INIT;
+    endproperty
+
+    property p_stable_credit_count_when_replaying;
+        @(posedge clk) disable iff (!rst_n)
+        replay_mode |=> $stable(credit_count);
+    endproperty
+
+    property p_valid_credit_grant;
+        @(posedge clk) disable iff (!rst_n)
+        !credit_grant |-> (credit_count == 0);
+    endproperty
+
+    property p_no_new_flit_when_credit_grant_is_zero;
+        @(posedge clk) disable iff (!rst_n)
+        !credit_grant |-> !phy_valid;
+    endproperty
+
+    a_no_nack_for_seq_outside_of_valid_range: assert property(p_no_nack_for_seq_outside_of_valid_range)
+        else $error("nack_seq must be less than seq_next.");
+    
+    a_credit_count_less_than_credit_int: assert property(p_credit_count_less_than_credit_int)
+        else $error("credit_count must be less than or equal to CREDIT_INIT.");
+    
+    a_stable_credit_count_when_replaying: assert property(p_stable_credit_count_when_replaying)
+        else $error("credit_count must ba stable during replay mode.");
+    
+    a_valid_credit_grant: assert property (p_valid_credit_grant)
+        else $error("credit_grant must be deasserted when credit_count is zero.");
+
+    a_no_new_flit_when_credit_grant_is_zero: assert property(p_no_new_flit_when_credit_grant_is_zero)
+        else $error("New flit must not be sent when the credit_grant is zero.");
     
     
 endmodule

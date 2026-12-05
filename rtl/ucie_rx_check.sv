@@ -18,6 +18,9 @@ module ucie_rx_check(
     output logic eop,
     output logic [PAYLOAD_W-1:0] payload_out,
     output logic payload_valid,
+    input logic fifo_full,
+    input logic fifo_empty,
+    input logic fifo_pop,
 
     //-- status ---
     output logic ack,
@@ -66,10 +69,10 @@ module ucie_rx_check(
     assign sop = flit_in.sop;
     assign eop = flit_in.eop;
     assign payload_out = flit_in.payload;
-    assign payload_valid = ack;
+    assign payload_valid = ack && !fifo_full; // Todo: 
 
     //--- credit ---
-    assign credit_return = ack; // ack || nack; // Todo:
+    assign credit_return = fifo_pop && !fifo_empty; // ack || nack; // Todo: Do I need to consider nack?
 
     //--- SVA ---
 
@@ -80,7 +83,7 @@ module ucie_rx_check(
 
     property p_credit_return;
         @(posedge clk) disable iff (!rst_n)
-        credit_return |-> ack;
+        credit_return |-> (fifo_pop && !fifo_empty);
     endproperty
 
     property p_nack_seq;
@@ -93,7 +96,7 @@ module ucie_rx_check(
         else $error("payload_valid is high without ack.");
 
     a_credit_return: assert property(p_credit_return)
-        else $error("credit_return is high without ack");
+        else $error("credit_return is high without pop from fifo.");
     
     a_nack_seq: assert property(p_nack_seq)
         else $error("nack_seq is wrong.");

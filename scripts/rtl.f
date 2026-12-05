@@ -5,6 +5,7 @@
 ../../rtl/ucie_link_fsm.sv
 
 ../../rtl/ucie_rx_check.sv
+../../rtl/ucie_rx_fifo.sv
 ../../rtl/ucie_rx_deframer.sv
 
 ../../rtl/ucie_tx_ctrl.sv

@@ -21,11 +21,13 @@ txn_payload (Protocol shim, valid/ready)
   -> ucie_tx_ctrl (seq_next, credits, replay_mem, replay FSM)
   -> ucie_chan (TB: FWD_LAT + corruptor) -> mainband
   -> ucie_rx_check (crc_ok + seq_ok -> accept / ACK / NACK / credit_return)
+  -> ucie_rx_fifo (deframer_ready + not fifo_empty -> pop, ack -> push)
+  -> ucie_rx_deframer (pop flits from rx fifo, combine together, make a packet)
   -> ucie_chan back (RET_LAT) -> ucie_tx_ctrl
 
 ucie_link_fsm -> link_active = (state == S_ACTIVE)
   gates: txn_ready, phy_valid, accept, nack
-  storm: tx_ctrl.nack_storm -> fsm.nack_storm -> RETRAIN
+  storm: tx_ctrl.nack_storm -> fsm.nack_storm -> S_RETRAIN
 ```
 
 ### Files
@@ -35,10 +37,14 @@ ucie_link_fsm -> link_active = (state == S_ACTIVE)
 * `rtl/ucie_tx_framer.sv` — combinational packer, takes `seq_in` from ctrl, `sop,eop` from packetizer
 * `rtl/ucie_tx_ctrl.sv` — owns `seq_next`, `credit_count`, `replay_buff`, replay logic
 * `rtl/ucie_rx_check.sv` — CRC + in-order check, `ACK(expected)` / `NACK(expected)`
+* `rtl/ucie_rx_fifo.sv` — save flits
+* `rtl/uciw_rx_deframer.sv` — `deframer-ready`, get flits from fifo, packs them and make a packet, handle `pkt_error`
 * `rtl/ucie_link_fsm.sv` — RESET/SBINIT/MBINIT/LINKINIT/ACTIVE/RETRAIN/LINKERROR
-* `rtl/ucie_adapter_top.sv` — ties FSM + TX + RX, generates `link_active`
 * `tb/ucie_chan.sv` — delay + CRC corruptor, forward + return path
+* `rtl/ucie_adapter_top.sv` — ties FSM + TX + RX, generates `link_active`
 * `tb/tb_ucie_loopback.sv` — v0.1 pass criteria tests
+* `tb/tb_ucie_adaptor_v1.sv` — v0.1 pass criteria tests
+* `tb/tb_ucie_adaptor_v2.sv` — v0.2 pass criteria tests
 
 ## 3. Flit format
 
@@ -71,6 +77,8 @@ Why CRC covers seq+sop/eop+payload:
 3. One send = -1 credit. One accept = +1 credit_return. Replay send = 0 credit change. Pairing is send-once / return-once, independent of latency.
 4. RX accepts only if `crc_valid & seq_valid`. Else drop (even good-CRC wrong-seq flit dropped) + `NACK(expected_seq)`. This forces go-back-N order.
 5. `nack_storm = (nack_storm_cnt >= 5)`. 1 random fail -> ACTIVE + replay. 5x same seq fail -> channel broken -> RETRAIN.
+6. `NACK` in `replay_mode` just counts `nack_storm_cnt`, tx_ctrl continues with the pervious `nack_seq`.
+7. rx_check sends `ack` if seq and crc are valid and sends `credit_return` when rx_deframer pop from rx_fifo.
 
 ## 5. Link FSM
 
@@ -103,13 +111,14 @@ RESET -> SBINIT -> MBINIT -> LINKINIT -> ACTIVE
 
 Why clearing on RETRAIN corrupts: TX cleared to 0 sends seq 0, RX expects 8 -> drop + NACK(8) forever, replay mem empty, `credit_count=16` lies. Livelock -> storm again.
 
-## 6. What is simplified vs real UCIe (read this in interview)
+## 6. What is simplified vs real UCIe
 
 * Flit 64-bit, not 64B/256B. Parameterized width to grow. Simulates fast.
 * Single-flit packets only in v0.1. Multi-flit + deframer reassembly FSM in v0.2.
 * CRC-16 placeholder, not spec CRC/FEC.
 * One credit pool, not per-class pools. `CREDIT_INIT=16`.
-* `credit_return` coupled with `ACK` in v0.1 (`accept -> ack + credit`). Real UCIe separates them. Kept as two signals to split later.
+* `credit_return` coupled with `ACK` in v0.1 (`accept -> ack + credit`).
+* `credit_return` coupled with `pop` signal of RX FIFO in v0.2 (`credit_return -> pop + !empty`).
 * Sideband = TB behavioral pulses, not pin-accurate.
 * PHY = synchronous abstraction + delay, no DDR flops, no analog.
 
@@ -120,16 +129,20 @@ Why clearing on RETRAIN corrupts: TX cleared to 0 sends seq 0, RX expects 8 -> d
 3. Storm: corrupt same seq 5x. `nack_storm=1`, ACTIVE->RETRAIN, hold seq/credit, `mb_locked`->ACTIVE, resume same seq.
 4. Reset: `rst_n` in ACTIVE. All cleared, full SBINIT->MBINIT->LINKINIT required.
 
-## 8. Roadmap
+## 8. One-flit trace
+
+Protocol TLP -> Adapter assigns seq=5, sop/eop, CRC -> check `credit>0 & ACTIVE` -> send, `credit--`, store copy -> channel 2cyc -> RX recompute CRC + `seq==expected?` -> if ok consume + ACK(5) + push into fifo, if pop from fifo credit_return -> TX on ACK frees entry, on return `credit++`. If CRC fail -> NACK(5) -> TX replays 5,6.. go-back-N. 5x fail same seq -> RETRAIN (hold state, relock), sb_lost/excessive -> LINKERROR.
+
+## 9. Roadmap
 
 * v0.1: single-flit (SOP=1/EOP1). It is done.
 * v0.2: multi-flit (SOP/EOP + length), deframer reassembly FSM, separate credit_return vs ACK latency. It is done.
 * v0.3: UVM env + SVA suite + coverage, sideband message protocol, v1.0 release. In progress.
 
-## 9. How to run
+## 10. How to run
 
 ```bash
-# Install QuestaSim
+# Clone repo
 git clone https://github.com/hossein-mokarian/UCIe
 cd UCIe
 
@@ -142,9 +155,8 @@ make clean
 # Run by your own
 mkdir sim/questa_prj
 cd sim/questa_prj
-vlog -sv ../../rtl/ucie_pkg.sv
-vlog -sv ../../rtl/*.sv
-vlog -sv ../../tb/unit/*.sv
+vlog -sv -f ../../scripts/rtl.f
+vlog -sv -f ../../scripts/tb.f
 
 # Run one of the testbenches
 vsim work.tb_ucie_tx
@@ -153,7 +165,3 @@ vsim work.tb_ucie_loopback
 vsim work.tb_ucie_adaptor_v1
 vsim work.tb_ucie_adaptor_v2
 ```
-
-## 10. One-flit trace
-
-Protocol TLP -> Adapter assigns seq=5, sop/eop, CRC -> check `credit>0 & ACTIVE` -> send, `credit--`, store copy -> channel 2cyc -> RX recompute CRC + `seq==expected?` -> if ok consume + ACK(5) + credit_return -> TX on ACK frees entry, on return `credit++`. If CRC fail -> NACK(5) -> TX replays 5,6.. go-back-N. 5x fail same seq -> RETRAIN (hold state, relock), sb_lost/excessive -> LINKERROR.

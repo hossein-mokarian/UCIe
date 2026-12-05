@@ -36,9 +36,13 @@ module tb_ucie_adaptor_v2;
     logic pkt_valid;
     logic pkt_error;
 
+    //--- deframer ---
+    logic deframer_ready;
+
     integer failures;
     ucie_flit_t exp_flit;
     logic[SEQ_W-1:0] exp_seq;
+    logic[SEQ_W-1:0] exp_latest_seq;
     logic exp_sop;
     logic exp_eop;
     logic exp_pkt_state;
@@ -82,7 +86,10 @@ module tb_ucie_adaptor_v2;
         .pkt_data(pkt_data),
         .pkt_len(pkt_len),
         .pkt_valid(pkt_valid),
-        .pkt_error(pkt_error)
+        .pkt_error(pkt_error),
+
+        //--- deframer ---
+        .deframer_ready(deframer_ready)
     );
 
     
@@ -93,8 +100,10 @@ module tb_ucie_adaptor_v2;
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             exp_seq <= '0;
-        end else if (dut.rx_nack_chann) begin
+            exp_latest_seq <= 0;
+        end else if (!exp_replay_mode && dut.rx_nack_chann) begin
             exp_seq <= dut.rx_nack_seq;
+            exp_latest_seq <= exp_seq;
         end else if (phy_valid) begin
             exp_seq <= exp_seq + 1;
         end
@@ -103,9 +112,9 @@ module tb_ucie_adaptor_v2;
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             exp_replay_mode <= 1'b0;
-        end else if (dut.rx_ack_chann) begin
+        end else if ((exp_replay_mode && (exp_seq + 1 == exp_latest_seq)) || nack_storm) begin
             exp_replay_mode <= 1'b0;
-        end else if (dut.rx_nack_chann) begin
+        end else if (!exp_replay_mode && dut.rx_nack_chann) begin
             exp_replay_mode <= 1'b1;
         end
     end
@@ -255,6 +264,7 @@ module tb_ucie_adaptor_v2;
         txn_payload = '0;
         txn_len = 'd1;
         txn_valid = 1'b0;
+        deframer_ready = 1'b1;
         // failures = 0;
 
         //--- reset ---
@@ -405,6 +415,52 @@ module tb_ucie_adaptor_v2;
             $error("[FAILED] no transition to ACTIVE state!");
             // failures++;
         end
+
+        //--- Test 7: nack in replay mode ---
+        $display("\n=== TEST 7: NACK IN REPLAY MODE ===");
+        delay_in_cycles(1);
+        corrupted_en = 1'b1;
+        txn_payload = 'h88;
+        send_payload(txn_payload, 'd1);
+        txn_payload = 'h99;
+        send_payload(txn_payload, 'd1);
+        corrupted_en = 1'b0;
+
+        $display("\n+++ TEST 7: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        $display("[INFO] Check it: 2 nacks with different seq, first nack --> replay mode, second nack --> inc nack storm cnt");
+        delay_in_cycles(10);
+
+        //--- Test 8: deframer is not ready ---
+        $display("\n=== TEST8: DEFRAMER IS NOT READY ===");
+        delay_in_cycles(1);
+        deframer_ready = 1'b0;
+        corrupted_en = 1'b0;
+        txn_payload = {{PAYLOAD_W{1'b0}}, {PAYLOAD_W/8{8'h33}}, {PAYLOAD_W/8{8'h22}}, {PAYLOAD_W/8{8'h11}}};
+        send_payload(txn_payload, 'd3);
+        while(!dut.rx_ack_chann); // Todo: Add timeout
+        deframer_ready = 1'b1;
+        delay_in_cycles(1);
+        deframer_ready = 1'b0;
+        delay_in_cycles(3);
+        deframer_ready = 1'b1;
+
+        while(!pkt_valid && !pkt_error) @(posedge clk); // TODO: Add timeout
+        $display("\n+++ TEST 8: RESULT +++");
+        $display("[INFO] time=%t", $time);
+        
+        if (pkt_valid) begin
+            if (pkt_data == txn_payload && pkt_len == txn_len) begin
+                $display("[SUCCESSFUL] correct pkt_data and pkt_len");
+            end else begin
+                $error("[FAILED] Incorrect pkt_data or pkt_len");
+            end
+        end
+
+        if (pkt_error) begin
+            $error("[FAILED] pkt_error is high!!");
+        end
+        delay_in_cycles(1);
 
         //--- The end ---
         $display("\n=== THE END ===");
