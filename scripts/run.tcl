@@ -18,4 +18,5 @@ vsim -voptargs="+acc" work.tb_ucie_adapter_v2
 add wave -r /*
 run -all
 
-# vsim -c -voptargs="+acc" -do "add wave -r /*; run -all; quit" work.tb_ucie_adaptor_v2
+# vsim -c -voptargs="+acc" -do "add wave -r /*; run -all; quit -f" work.tb_ucie_adaptor_v2
+# vsim -c -voptargs="+acc" -do "add wave /tb_ucie_top/vif; add wave /tb_ucie_top/env*; run -all; quit" work.tb_ucie_top
